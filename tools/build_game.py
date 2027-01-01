@@ -7,3 +7,7 @@ html=tpl.replace('__ASSETS__',assets)
 out=os.path.join(root,'SoloCraft.html')
 open(out,'w',encoding='utf-8').write(html)
 print(out,len(html))
+# GitHub Pages entry: root URL opens the game directly
+idx=os.path.join(root,'index.html')
+open(idx,'w',encoding='utf-8').write(html)
+print(idx,len(html))

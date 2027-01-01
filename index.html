@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SoloCraft 索洛工藝</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#87ceeb;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .hidden{display:none!important}
+  /* crosshair */
+  #cross{position:fixed;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);pointer-events:none;z-index:5;mix-blend-mode:difference}
+  #cross:before,#cross:after{content:"";position:absolute;background:#fff}
+  #cross:before{left:10px;top:0;width:2px;height:22px}
+  #cross:after{left:0;top:10px;width:22px;height:2px}
+  /* HUD */
+  #hud{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:6;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);font-size:14px;line-height:1.5;pointer-events:none}
+  #hud .title{font-weight:800;font-size:17px;letter-spacing:.5px}
+  #hearts{font-size:16px;letter-spacing:2px}
+  #toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:7;background:rgba(0,0,0,.55);color:#fff;padding:8px 16px;border-radius:10px;font-size:15px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
+  /* hotbar */
+  #hotbar{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;z-index:6;background:rgba(0,0,0,.35);padding:4px;border-radius:10px}
+  .slot{width:52px;height:52px;border:3px solid rgba(255,255,255,.35);border-radius:8px;background:rgba(255,255,255,.12);position:relative;cursor:pointer;flex:0 0 auto}
+  .slot.sel{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+  .slot img{width:100%;height:100%;image-rendering:pixelated;border-radius:5px;display:block}
+  .slot .cnt{position:absolute;right:2px;bottom:0;color:#fff;font-weight:800;font-size:14px;text-shadow:0 1px 2px #000}
+  .slot .key{position:absolute;left:3px;top:1px;color:rgba(255,255,255,.85);font-size:10px;text-shadow:0 1px 2px #000}
+  @media (max-width:640px){.slot{width:40px;height:40px}}
+  /* top-right buttons */
+  #topbtns{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:6;display:flex;gap:6px}
+  .tbtn{background:rgba(0,0,0,.45);color:#fff;border:2px solid rgba(255,255,255,.4);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer}
+  .tbtn:active{background:rgba(0,0,0,.7)}
+  /* menu / inventory overlays */
+  .overlay{position:fixed;inset:0;z-index:10;background:rgba(10,18,28,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+  .panel{touch-action:pan-y;background:linear-gradient(180deg,#2e4a2e,#1d331f);border:4px solid #0f1f10;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.5);color:#fff;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:22px}
+  .panel h1{margin:0 0 2px;font-size:34px;letter-spacing:1px}
+  .panel h1 .sub{font-size:18px;color:#bfe8bf;font-weight:700}
+  .panel p{margin:8px 0;color:#e6f2e6;line-height:1.65;font-size:14.5px}
+  .bigbtn{display:block;width:100%;margin:10px 0;padding:14px;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(180deg,#35c24f,#1e9e3a);border:3px solid #0f5a20;border-radius:12px;cursor:pointer}
+  .bigbtn:active{transform:translateY(1px)}
+  .rowbtns{display:flex;gap:8px}
+  .rowbtns .bigbtn{font-size:15px;padding:11px;background:linear-gradient(180deg,#5a6b7a,#3d4a57);border-color:#232d36}
+  .keys{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13.5px;color:#dfeee0;margin-top:10px}
+  .keys b{color:#fff;background:rgba(255,255,255,.14);border-radius:5px;padding:0 7px;text-align:center}
+  #invGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:12px}
+  .invItem{background:rgba(255,255,255,.1);border:3px solid rgba(255,255,255,.25);border-radius:10px;padding:6px;text-align:center;cursor:pointer;color:#fff;font-size:13px}
+  .invItem.sel{border-color:#fff}
+  .invItem img{width:44px;height:44px;image-rendering:pixelated}
+  /* mobile controls */
+  #touchUI{position:fixed;inset:0;z-index:6;pointer-events:none}
+  #joy{position:absolute;left:18px;bottom:86px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.4);pointer-events:auto}
+  #joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)}
+  .abtn{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:800;font-size:15px;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+  .abtn:active{background:rgba(0,0,0,.65)}
+  #btnJump{right:20px;bottom:150px}
+  #btnBreak{right:96px;bottom:96px}
+  #btnPlace{right:20px;bottom:76px}
+  #btnFly{right:96px;bottom:172px;width:52px;height:52px;font-size:13px}
+  #breakBar{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);width:120px;height:10px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.6);border-radius:6px;z-index:6;overflow:hidden}
+  #breakFill{height:100%;width:0%;background:#ffd94d}
+  #craftWrap{display:flex;gap:14px;align-items:center;margin:12px 0;flex-wrap:wrap}
+  #craftGrid{display:grid;grid-template-columns:repeat(2,58px);gap:6px}
+  .craftSlot{width:58px;height:58px;border:3px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .craftSlot img{width:44px;height:44px;image-rendering:pixelated}
+  #craftArrow{font-size:26px;font-weight:800}
+  #craftResult{width:70px;height:70px;border:3px solid #ffd94d;border-radius:12px;background:rgba(255,217,77,.15);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:12px}
+  #craftResult img{width:44px;height:44px;image-rendering:pixelated}
+  #craftResult.empty{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#bcd8bc}
+  #recipeList{font-size:13px;color:#dfeee0;line-height:1.7}
+  #goalLine{color:#ffe9a8;font-weight:700}
+
+  /* fullscreen main menu */
+  #menu{padding:0;background:linear-gradient(180deg,rgba(10,24,16,.25),rgba(10,24,16,.55))}
+  #menu .panel{max-width:none;width:100%;height:100dvh;max-height:none;border:none;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));overflow:auto}
+  #menu h1{margin-top:auto;font-size:clamp(44px,11vw,96px);line-height:1.05;text-align:center;text-shadow:0 4px 0 rgba(0,0,0,.35),0 10px 34px rgba(0,0,0,.45)}
+  #menu h1 .sub{display:block;font-size:clamp(22px,5vw,40px);margin-top:6px}
+  #menu .panel>p{max-width:640px;text-align:center;font-size:clamp(14px,2.6vw,17px);text-shadow:0 1px 4px rgba(0,0,0,.7)}
+  #menu .bigbtn{max-width:520px}
+  #menu .rowbtns{width:100%;max-width:520px}
+  #menu .keys{width:100%;max-width:640px;background:rgba(10,24,16,.55);border:2px solid rgba(255,255,255,.22);border-radius:14px;padding:12px 16px;backdrop-filter:blur(3px)}
+  @media (max-height:640px){#menu h1{margin-top:0}#menu h1{font-size:clamp(36px,9vw,56px)}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="cross" class="hidden"></div>
+<div id="hud" class="hidden">
+  <div class="title">SoloCraft 索洛工藝</div>
+  <div id="hearts"></div>
+  <div id="pos"></div>
+  <div id="modeLine"></div>
+  <div id="goalLine"></div>
+</div>
+<div id="toast"></div>
+<div id="breakBar" class="hidden"><div id="breakFill"></div></div>
+<div id="topbtns" class="hidden">
+  <button class="tbtn" id="btnInv">方塊</button>
+  <button class="tbtn" id="btnMode">創造</button>
+  <button class="tbtn" id="btnMenu">選單</button>
+</div>
+<div id="hotbar" class="hidden"></div>
+
+<div id="touchUI" class="hidden">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div class="abtn" id="btnJump">跳</div>
+  <div class="abtn" id="btnBreak">挖</div>
+  <div class="abtn" id="btnPlace">放</div>
+  <div class="abtn" id="btnFly">飛行</div>
+  <div class="abtn" id="btnDown" style="right:96px;bottom:236px;width:52px;height:52px;font-size:13px">降</div>
+</div>
+
+<div class="overlay" id="menu">
+  <div class="panel">
+    <h1>SoloCraft <span class="sub">索洛工藝</span></h1>
+    <p>網頁 3D 方塊世界：探索、挖掘、建造，還有炸彈、核彈、黑洞炸彈與虛空炸彈。世界會自動存在這台裝置的瀏覽器裡。</p>
+    <button class="bigbtn" id="btnPlay">進入世界</button>
+    <div class="rowbtns">
+      <button class="bigbtn" id="btnNew">新世界</button>
+      <button class="bigbtn" id="btnMode2">模式：創造</button>
+    </div>
+    <div class="keys">
+      <b>W A S D</b><span>移動（手機：左邊搖桿）</span>
+      <b>滑鼠</b><span>轉視角（手機：拖曳畫面）</span>
+      <b>左鍵</b><span>挖掘方塊</span>
+      <b>右鍵</b><span>放置方塊</span>
+      <b>空白</b><span>跳躍／游泳／飛行上升</span>
+      <b>F</b><span>飛行開關</span>
+      <b>1–9 / 滾輪</b><span>切換快捷欄</span>
+      <b>E</b><span>方塊選單與合成</span>
+      <b>手機</b><span>左搖桿移動、拖曳轉視角，右邊按鈕跳／挖／放／飛行，飛行時按「降」下降</span>
+      <b>炸彈</b><span>放下後自動引燃，倒數結束爆炸，快跑開；基底岩炸不掉</span>
+      <b>Shift</b><span>飛行下降／加速移動</span>
+    </div>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.2.2 生存合成（全螢幕主畫面），多人模式開發中</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="invOverlay">
+  <div class="panel">
+    <h1 style="font-size:24px">方塊選單</h1>
+    <p>點選方塊或物品放進目前的快捷欄格子。生存模式挖掘會掉落物品，走過去拾取。</p>
+    <div id="invGrid"></div>
+    <h1 style="font-size:20px;margin-top:18px">2×2 合成</h1>
+    <p style="font-size:13px">點下方材料放進合成格，點結果完成合成。原木→木板→木棍→木鎬，一路挖到煤炭做火把。</p>
+    <div id="craftWrap">
+      <div id="craftGrid"></div>
+      <div id="craftArrow">→</div>
+      <div id="craftResult" class="empty">結果</div>
+    </div>
+    <div id="craftMats" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <button class="tbtn" id="btnCraftAll" style="margin:6px 0">合成全部</button>
+    <div id="recipeList"></div>
+    <button class="bigbtn" id="btnInvClose">關閉</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const ASSETS = {"基底岩": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABJElEQVR42u3dwQkDIRBA0dlgGxZgI/bfg4UkNRgYHJf3z8my8NDDIO4z5/xGYmutrd/33qNSu++f3Sd0VcCACZiAARMwAQMmYAL2nlq1Wdlu2e9fbbZphdkSBUzAgAmYgAETMAEDpkO13T9Um61l51yigAETMAEDJmACBkzABEwREdF2Z4O3n2PMLnvWaoXZEgVMwIAJmIABEzABA6ZDtWovdPt9idn3Q1phtkQBEzBgAiZgwARMwIDpUM8YI/XbK849WmHABEzABAyYgAkYMAETsFdU7r7EarNH314RMGACJmDABEzAgAmYgCki/pgl3n5u8PZZpRVmSxQwAQMmYAIGTMAEDJgO1W6/n7Da87NnlVaYLVHABAyYgAkYMAETMGA61A8FoDEwey0EIAAAAABJRU5ErkJggg==", "核彈": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABGUlEQVR42u3dwQ3CIBSAYTCencUBXMCwigs4gQtJXKOzdAG8e3uHFyT9/jNpSb/AgbRpHXsZJdJ2CQ0v172kdrD5nIqWChgwARMwYAImYMAETMCACZiAARMwAQMmYAIGTMAEDJiACRgwARMwYAImYAIGTMD0Wx1jhL5x7r2nTqi1Fhr/vNfQ+Ndn/BVA9HlaYbZEARMwYAImYMAETMCAaVLn7BtEzwaPVvT5WGG2RAETMGACJmDABEzAgGlS4fcSs8t+zzB6/dvjHRqffXZqhdkSBUzAgAmYgAETMAEDpklV/3Feaz5WmC1RwAQMmIAJGDABEzBgAiZgwARMwIAJmIABEzABAyZgAgZMwAQMmIAJmIABEzABW7wvIMYqkFbqVn4AAAAASUVORK5CYII=", "沙子": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABUElEQVR42u3dLY4CQRSF0WogCBIkCsUGZsWzqtkABhSSgCAhsIYrin41nE93oOGkSrz0z3Q7/b5aoTa7Q3T8/XKsdPrt+bhGxy/X2+j4RdNQAQMmYAIGTMAEDJiACdj/adX7C9LZWrXZYFo6G7TCbIkCJmDABEzAgAmYgAHTIMWzxG+7bnC7/yn1e60wW6KACRgwARMwYAImYMA0U1N6j3Pve3h7f35aej5p6azSCrMlCpiAARMwAQMmYAIGTDMVX5eYzu6qXcdY7Xyu5z8rzJYoYAIGTMAEDJiACRgwjdBU7d0rssKACZiAARMwAQMmYAIGTCXr/u6V0Z+vaIUJGDABEzBgAiZgwARMwNRa+8AsMZ0NVnteYlo6O3WPsy1RwAQMmIAJGDABEzBgGqRVtdld7/cm936XSjobTP9PK8yWKGACBkzABAyYgAkYMM3UG4rESWgsvbTRAAAAAElFTkSuQmCC", "泥土": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABD0lEQVR42u3dQQ2EMBBAUUoqAjGrBCVIQARnFFTUugAHhCbApPD+efdAX9rDhIa0jL+tUzP1lgCYgAkYMAETMGACJmDAFFOu/cMwTlW//6+zVb5wPe0wR6KACRgwARMwYAImYMAUVGr9vcSvzTbtMGACJmDABEzAgAmYgAFTULn1B/jae492GDABEzBgAiZgwARMwIApKHec7TABEzBgAiZgwARMwIAJmM5UPUs0Gzzu7lmrHeZIFDABAyZgAgZMwAQMmILKluDa7p612mGORAETMGACJmDABEzAgCmo5meJvr0iYAIGTMAETMCACZiAAdMjpVJK1Xec3XE+zh1nAQMmYAIGTMAEDJiACdhL2wGfFSOh3WQHnQAAAABJRU5ErkJggg==", "炸彈": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABIElEQVR42u3dsQ0CIRiAUTD2dtdYOYJTWLCHkziFc0hxU7iCtZ0TYG/3F+Qgvq8mOcILFOQul1/LqaVA6/sQGZ4uyyf17N/ms0uaKmDABEzAgAmYgAETMAEDJmACBkzABAyYgAkYMAETMGACJmDABEzAgAmYgAkYMAHTb7m1FvrGudbadUKllND4ez6Hxl/bcyiA6HraYY5EARMwYAImYMAETMCAaaP2vR8w2t3gaHeP0fWxwxyJAiZgwARMwIAJmIAB00aF30screjd4PFx6zqf6N2gHeZIFDABAyZgAgZMwAQMmCYp+4/zXPOxwxyJAiZgwARMwIAJmIABEzABAyZgAgZMwAQMmIAJGDABEzBgAiZgwARMwAQMmIAJ2OR9AWpNMdwQHQx1AAAAAElFTkSuQmCC", "煤炭": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQoAAADkCAYAAABg8mqPAAAC0UlEQVR42u3dwY2DMBBA0bBKI9OKz7RCNbTC2a1MKWwBK60ISqIxvHdHckz4GqRYmR68pLW224Xx9d4nu3Dcjy0AhAIQCkAoAKEAhAIQCkAoAIQCEApAKAChAIQCEApAKAChABAKQCgAoQCEAhAKQCgAoQCEAkAoAKEAhAIQCkAoAKEAhAIQCgChAIQCEApAKAChAEY2VV1Ya22vuK7M9K25gIgoua7ee8ln0kQBCAUgFIBQAEIBCAUgFIBQAAgFIBSAUABCAQgFIBSAUABCASAUgFAAQgEIBSAUgFAAQgEIBcBfT1vwfuu6nrpuWRabh4kCEApAKAChABAKQCgAoQCEAhAKQCgAoQCEAuBfz9baXnFhmfm427qqfma+p+rz6PToB8zzbBPw6gEIBYBQAEIBCAUgFIBQAEIBXJAfXHHItm2nrvPjMxMFIBQAQgEIBSAUgFAAQgEIBSAUgFAACAUgFIBQAF/m9CiHOAVqogAQCkAoAKEAhAIQCkAoAKEAEApAKAChAIQCEApgEGVPj2amu8Ptvl8RYaIAvHoAQgEIBYBQAEIBCAUgFIBQAEIBXJo/ABrYtm2nrvNnPpgoAKEAhAIQCkAoAKEAhAJAKAChAIQCEApAKAChAC7M6dGBOQWKiQIQCkAoAKEAhAJAKAChAIQCEApAKAChAIQCuB+Hwl4UETbBffyY3ruJAvDqAQgFIBQAQgEIBSAUgFAAQgEIBSAUgFAACAUgFIBQAEIBCAUgFIBQAAgFIBSAUABCAQgFIBSAUABCASAUgFAAQgEIBSAUgFAAQgEIBYBQAEIBvNtUdWGttb3iujKz5H5FhG/zBe5jZpZ8Jk0UgFAAQgEIBSAUgFAAQgEIBYBQAEIBCAUgFIBQAEIBCAUgFABCAQgFIBSAUABCAQgFIBSAUAAIBSAUgFAAQgEIBSAUgFAAQgEgFIBQAEIBCAUgFMDQfgG1yTaCX51zBQAAAABJRU5ErkJggg==", "石頭": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABI0lEQVR42u3d0Q3CIBRAUWrYonFu0z3YyHSOOsNLfOGVnvtvRU/gg0C6HZ/jaoH2994yO79n6vOzx5/dqwmYgAkYMAETMGACJmDANKVebW+t2niie5vR8Uefb4ZZEgVMwIAJmIABEzABA6ZJ9egHsvfWqpU9/ujzzTBLooAJGDABEzBgAiZgwDSp/rS9weyy/08zzJIoYAIGTMAEDJiACRgwTarf/QdU2wt1x1nAgAmYgAETMAEDJmACtmjbGOPK/ALnHs0wYAImYAIGTMAEDJiACdgSpZ9LzD6nV+290tnjMcMsiQImYMAETMCACZiAAdOkyt1xftreoDvOlkQBEzBgAiZgwARMwIDpJnXvZf5v3r0iYMAETMCACZiAARMwAVu0H3USNboNGaHLAAAAAElFTkSuQmCC", "碎石": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABHklEQVR42u3dwQ3CMAxA0YA8BurATNARmKtiD5ghSFZs8v6dEvQUH6IAt9f5/IyJjuMxMruu98hcz+zzZ8tez32oVcCACZiAARMwAQMmYAL2P8VuZ3HV1jP7fDvMSBQwAQMmYAIGTMAEDJgWFdlnX7N1X0/28+0wI1HABAyYgAkYMAETMGBaVFS7d5dd97NKO8xIFDABAyZgAgZMwAQMmBYVsy+odvbY/fm+42wkCpiAARMwAQMmYAIGTE3a7jvO7iXKSBQwYAImYMAETMCACZh+KvzXSa/Pa4cZiQImYMAETMCACZiAAdOiIvsNqv1eYrX1u5doJAqYgAETMAEDJmACBkxNit3u9VVbjx1mJAqYgAETMAEDJmACBkxN+gJ9L1VhtxLKVAAAAABJRU5ErkJggg==", "草": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABVElEQVR42u3dwQnCQBBA0Yl4ztECglYQsAqbtQIrsAIlBeSYBrSGEYbsyvvnKIbH7mHYxCEe108kmrZT5vJYxjV6rrX7PYS6ChgwARMwYAImYMAETMD+p2P2A8vrnbp+upxz3188iyufDT633PXzaIXZEgVMwIAJmIABEzABA6YeSs8Ss7Ov2Nq64erZYHp2GqsVZksUMAEDJmACBkzABAyYemiY7rfUM86tPbOcPWeYrbX7tcJsiQImYMAETMCACZiAAdNO5c8lFj/D2/v7GKt/vxVmSxQwAQMmYAIGTMAEDJh2asj+90prVc/u/PeKgAETMAEDJmACBkzABEwR8cO5xNZma9XvP1xmK0zAgAmYgAETMAEDJmACpmjwXGJrs0rnEgUMmIAJGDABEzBgAiZgiohf3peYrPf3H5b/nuQ5SSvMlihgAgZMwAQMmIAJGDDt1BcYb0a7h0dClQAAAABJRU5ErkJggg==", "虛空炸彈": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABHklEQVR42u3dsQlCMRRA0cRRrMQZ7C2yge5g7wSuYSO4QEAXEStXib3dK8JP8Nw6RfDwUjz4mO/XR0uB3q9P5HjabNepZ/92n1XSVAEDJmACBkzABAyYgAkYMAETMGACJmDABEzAgAmYgAETMAEDJmACBkzABEzAgAmYfsuttdA3zrXWrhcqpYTOH/fn0Pnb8zIUQPT3NGGeRAETMGACJmDABEzAgGmhuu8Se+8Gezfa7tGEeRIFTMCACZiAARMwAQOmhQrvEkcruns8nHZd7xPdnZowT6KACRgwARMwYAImYMA0Sdn/OM91HxPmSRQwAQMmYAIGTMAEDJiACRgwARMwYAImYMAETMCACZiAARMwAQMmYAImYMAETMAm7wt9+jXlIsz/lwAAAABJRU5ErkJggg==", "錯誤紋理": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAAA20lEQVR42u3dIQ6AMBBE0SlBVfT+51yBBY9AIbbJ+ydo8tK6SUfNutOoda1Ox0nNanWeI9oqYMAETMCACZiAARMwAQMmYAIGTMAEDJiACRgwARMwYAImYMAETMCACZiACRgwAdO7kaTVxrnbprjb5toN8yQKmIABEzABAyZgAgZMwAQMmIAJGDABEzBgAiZgwARMwIAJmIABEzABEzBgAiZgm3faFH/nH2cBAyZgAgZMwAQMmIAJmIABEzABAyZgAgZMwAQMmIAJGDABEzBgAiZgwARMwIAJmH7tAYy1D7Ojx09HAAAAAElFTkSuQmCC", "黑洞炸彈": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABEUlEQVR42u3dwQ2EIBBA0WGzzVALlgu1UA5739sciBLfPxslvMCBaCwRsSJRrTVzecw5Y2dvG88ndFTAgAmYgAETMAEDJmACBkzABAyYgAkYMAETMGACJmDABEzAgAmYgAETMAETMGACpv/KWiv1jfMYY+uArut61AQlpydddj6tMFuigAkYMAETMGACJmDAdFPf3Q9orW29f/asr5TyKIDs/FhhtkQBEzBgAiZgwARMwIDpptLvJW4f0MPO+nrvqet3n51aYbZEARMwYAImYMAETMCA6aZK+I/zUeOxwmyJAiZgwARMwIAJmIABEzABAyZgAgZMwAQMmIAJGDABEzBgAiZgwARMwAQMmIAJ2OH9AOH1LK58JVQyAAAAAElFTkSuQmCC", "原木": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABOUlEQVR42u3cIa4CMRRA0UJGEQSGUVgUjuWwJBbHBrCowSAIFtbwknkp7ZyrKz7/5FU07ayul9O3BHo835Hl5bDflsz+7e8Zd5vQ+un1Ca1fFzUVMGACJmDABEzAgAmYgPXT4F8wb9GzQRNmSxQwAQMmYAIGTMAEDJgaaYjeo4veA1xa2fckTZgtUcAEDJiACRgwARMwYKrUkH2PLrvzcQytb/33mjBgAiZgwARMwIAJmIABU6Waf+N8u0+h9dnfSzRhAgZMwAQMmIAJGDABE7BO873Emcs+qzRhtkQBEzBgAiZgwARMwICpUuGzxKW9KY7me4kCBkzABAyYgAkYMAETsE4LnyUu7U1xtOyzVhNmSxQwAQMmYAIGTMAEDJgq5Y3zzGWftZowW6KACRgwARMwYAImYMBUqR+jBSztmenaJgAAAABJRU5ErkJggg==", "原木頂": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABEElEQVR42u3dsQ2DMBBAUUDeJi09NStkpCyUmp6dYAZLWOfD7/dREp7OxYmQ+ff9XJPStLgEwARMwIAJmIABEzABA6aYSu0Ltn111R7s+J8mzJEoYAIGTMAEDJiACRgwZai0foPaXVn2Wu9aTZgjUcAEDJiACRgwARMwYAqq9PaBervvsbddqAlzJAqYgAETMAEDJmACBkxBlexfoHbXl/032iYMmIAJGDABEzBgAiZgwBRU+l3iaM9vNGHABEzAgAmYgAETMAEDpqC62yWO9nxFEwZMwAQMmIAJGDABEzBgSlLzXaL/fTZhwARMwAQMmIAJGDABE7BXVL1LdN+gCRMwYAImYMAETMCACZiADdkNfUsU9s7jlmAAAAAASUVORK5CYII=", "工作台": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABIklEQVR42u3cwQnCQBBAUSNbgeDBGnJNFenAiw2kKy82kz48CGkhliADLrtD3j8r6j4mhyFmWOZxPylNZ0cATMAEDJiACRgwARMwYGpTib7hcZ+c2h97vlYT5pIoYAIGTMAEDJiACRgwZajU/oDorix7tXetJswlUcAEDJiACRgwARMwYGpU6e0L9XbfY2+7UBPmkihgAgZMwAQMmIAJGDA1qmT/AdFdX/b/aJswYAImYMAETMCACZiAAVOj0u8Sj/b8RhMGTMAEDJiACRgwARMwYGpUd7vEoz1f0YQBEzABAyZgAgZMwAQMmJJUfZdY+77By/UWev32eZswARMwYAImYMAETMCACZjiDcs87o7BhAmYgAETMAEDJmACBkzA9KMvWpEXjpB6Y78AAAAASUVORK5CYII=", "工作台側面": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABH0lEQVR42u3csQnCQBSAYSPZwcpObNIqOEM2sHGBbGWTVQI6gdhZOUUcQR74MHd8f63JeR8vxaE2Q9/NKxXT2hYAEzABAyZgAgZMwAQMmP5TG33D6bixaz9sur1NmEeigAkYMAETMGACJmDAVEJt9g32u23q9a/jPfT6y/mQup7H82XCBAyYgAkYMAETMGACJmA1ln6WmH22Fv2eZPZ6TJiAARMwAQMmYAIGTMAErNLCZ4nR3+TKhAETMAETMGACJmDABEzAqmhx/5cYPauMrif7+tmf14R5JAqYgAETMAEDJmACBkzABAyYgAkYMAETMGACJmDABEzAgAmYgAETMAETMGACJmCF1wx9N9sGEyZgAgZMwAQMmIAJGDAB05c+FKge0WS3NmcAAAAASUVORK5CYII=", "木板": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABJ0lEQVR42u3dwQnCMBSA4VQygeDBgzdxEBdxFIfpNK4g3jx4EFyhjiABH0mT7z9XJP14OZSGTrf5sqQVt93ti67/vF9rXm7aJAETMAEDJmACBkzABAyYqpRLf3B/PIuuPx0PoQto7dlg9P0xYbZEARMwYAImYMAETMCAqVLTfD0vboMJEzABAyZgAgZMwAQMmIDpRzn6vcHRziCbMAEDJmACBkzABAyYgAlYp+XoPxjtDLIJEzBgAiZgwARMwIAJmIB1Wi59tjZard0fE2ZLFDABAyZgAgZMwAQMmCqVW3vvrrTWzlD79oqAARMwAQMmYAIGTMAErNN8x/nPRa/XhNkSBUzAgAmYgAETMAEDpkqFn3F2htqEARMwARMwYAImYMAETMC66Au5/DHrx8dGjAAAAABJRU5ErkJggg==", "木棍": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABAklEQVR42u3YsQ2EMBBFQYzoiG4oiZxW6IQC6ICQDDpAWMKSF8/L7wJG6+CnTp82T+NV8v97nzhWwIAJmIABEzABAyZgAvafkk/wXOltcD9OF+ZJFDABAyZgAgZMwAQMmCLU3JZY2za4rFtyYZ5EARMwYAImYMAETMCAKUDht8To26AL8yQKmIABEzABAyZgAgZMQapuS2xtG3RhnkQBEzBgAiZgwARMwIApSMV3MtugC/MkCpiACRgwARMwYAImYL8oe1ezDbowAQMmYAIGTMAEDJiACViTJdugCxMwAQMmYAIGTMAEDJiA6UVD7g9sgy5MwIAJmIABEzABAyZgAtZkN/ghNrJB+6uNAAAAAElFTkSuQmCC", "木鎬": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABIklEQVR42u3csQ3CQAxAUR+6jWiYhYaKFRiCFahomIWGmWAGSziXS96vQQp5cgrrQotk7+f1G/pbp8ujZT5/cMvmChgwARMwYAImYMAETMC2U6veDWZ3Zdnu52Pq+m+vT+n1VN9PE+aRKGACBkzABAyYgAkYMA2qZ79QvRucvez9ye4eTZhHooAJGDABEzBgAiZgwDSobjc4Nu84eyQKmIABEzABAyZgAgZMk9TXdkHZd5ZNmIAJGDABEzABAyZgAgZMi9Rn/wHV/39owgQMmIAJGDABEzBgAiZgiogFdonOGZowYAImYAIGTMAEDJiACdgmWt25xL2dMzRhwARMwIAJmIABEzABA6ZJSu8SnTM0YQIGTMAEDJiACRgwAROwXfYDJEohYafGzYAAAAAASUVORK5CYII=", "樹葉": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABUElEQVR42u3dMQ4BQRSA4beylUpBdBIJjcIBHMNJnMih1C4gGpWWM7ziZWc231+TLF9mipcZht398otE38cn8/JYnldR2fawSb3+9XyXPk/197MIdRUwYAImYMAETMCACZiAzacx+4bs7Kt6ttb7bNAKsyUKmIABEzABAyZgAgZMnTRWn+trbfaY/rxWmIABEzABAyZgAgZMwARMERFD73ecszU3q0zOZq0wW6KACRgwARMwYAImYMA0UeV3nLP1fk7yZYUJGDABEzBgAiZgwARMwObZsL6dUucSq2eJvZ97dC5RwIAJmIABEzABAyZgAjbTxubOGRZ/4N7/C8YKsyUKmIABEzABAyZgAgZME5W+49zand9s++sx9/zJ2WD1rNIKsyUKmIABEzABAyZgAgZME9Xc7yW2dm6wtTvXVpgtUcAEDJiACRgwARMwYJqoP/UgUH0s/8pgAAAAAElFTkSuQmCC", "水": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABOklEQVR42u3cIY4CQRCG0R8ymqCxOBDcZ+/CebgEbvUKDI4EhSZcgD0CaVHQTd6nJ4Hw0i0qTM22++szhe02y6bnT+d7eupxuzQ9v1itS7/PPBoqYMAETMCACZiAARMwAfuepuoPqJ4NVs8qq2eDTpgrUcAEDJiACRgwARMwYBqk5llib//TG31W6YS5EgVMwIAJmIABEzABA6ZBap4lVs8Ge5vd9fbOtRPmShQwAQMmYAIGTMAEDJg+1OzncG/al9jbbK06+xIFDJiACRgwARMwYAImYEqSTKPPBu1LlCtRwIAJmIAJGDABEzBgekv2Jb7IvkQBAyZgAgZMwAQMmIAJmJLYl/iy3+NfV7+PE+ZKFDABAyZgAgZMwAQMmD7UVP0Bvc0GW/OOs4ABEzABAyZgAgZMwARMSZJ/mi499K6iRBEAAAAASUVORK5CYII=", "火把": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABA0lEQVR42u3bsQ3CMBBAURtBwQQMkQKxBnW2YJ5sQc0aKAVDMAFFimSGq3wO79eWFevJKU5JLZ33m8c1sv58fdaez3soAiZgAgZMwAQMmIAJGDA1Kd1cLTobXN7f0P6n2yW0Ptvs0Q3zShQwAQMmYAIGTMAEDJgadcz2QNHZYLb93TABAyZgAgZMwAQMmIAJ2E6rvR/gcR9C3zFOr49/nAVMwIAJmIABEzABAyZgAgZMwAQMmIAJGDABEzBgAiZgAgZMwAQMmIAJGDABEzBgAiZgwARMwIAJmIABEzABAyZgAgZMwARMwIAJmIABEzABAyZgAgZMwAQMmIAJGDABE7D/aAMWPBU+zcy5HwAAAABJRU5ErkJggg==", "煤礦石": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABKElEQVR42u3dwQ3CMAxAURd1i4oRO01W6Uaoc8AGSEay4tL3z8CBp+QQOe1yHMc7Ep2vM/Px2J5bVLbve+nvjzGiU4/QpQIGTMAEDJiACRgwAROw/2nNfqH6bPDqVZ+1WmG2RAETMGACJmDABEzAgGlSS3YuMVu3OUYrTMAEDJiACRgwARMwYAKmn0rPJd7tTnG3s1ArzJYoYAIGTMAEDJiACRgwTWr1F3yv25ykFWZLFDABAyZgAgZMwAQMmCZVfse5uuq5wW5zmFaYLVHABAyYgAkYMAETMGCaVHousdud37s9X9EKAyZgAgZMwAQMmIAJGDBNqt1cone1WGHABEzAgAmYgAETMAEDppaVPy/x6meD3r0iYMAETMCACZiAARMwAVNERHwAPh8yRLcc/WcAAAAASUVORK5CYII=", "玻璃": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABBUlEQVR42u3cMQ5EYBCA0bXRKjQKp3BjV1Io1QrNFnsATqCYQhj/+2oSvIxiIqpxXvaP0vT1CIAJmIABEzABAyZgAgZM91RHTxj6LvUND20TOn76/S+9nmndTJhXooAJGDABEzBgAiZgwJShOvsNPG03aMIEDJiACRgwARMwYAImYC/tcbvE0naDJgyYgAkYMAETMGACJmDAlKTLd4l2gyYMmIAJmIABEzABAyZgAvaK4v9LtBs0YQIGTMAEDJiACRgwAROwEgvvEu0GTZiAARMwAQMmYAIGTMAEDJiACRgwARMwAQMmYAIGTMB0Uvy7xHXz1EyYgAETMAEDJmACBkzABKy8DqGCG4ZvvyBcAAAAAElFTkSuQmCC", "石鎬": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABHElEQVR42u3aUQ3CMBCA4ZXUEW4QUAmImIQKmBs0gYZLVtbrvv8Zkm5fbg+Xli1Y7/276bRaayXy+4dXlitgwARMwIAJmIABEzABW6cyejcY3ZVF21/P0Pnfx2foeUa/TxPmkyhgAgZMwAQMmIAJGDBdVI3+YfRuMHvR9xPdPZown0QBEzBgAiZgwARMwIDpotLvBWe7l2jCBAyYgAkYMAETMGACJmCLVmc7UHQ3aMIETMCACZiACRgwARMwYPpLNfsDZL9naMKACZiAARMwAQMmYAIGTEkavkt0z9CEARMwARMwYAImYMAETMCWaLp7iXe7Z2jCgAmYgAETMAEDJmACBkxJCu8S3TM0YQIGTMAEDJiACRgwAROwW/YDOLgi+BwzG+cAAAAASUVORK5CYII=", "磚塊": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABEElEQVR42u3doRHCMBSA4YSrqmEEHLIDMFKZBwZhhnosh+sImNp2BBKRy+Xy/boVyXev7l3j6zbtoeGuj2fW89/73PJxwykImIAJGDABEzBgAiZgwFSlIfeFdftlPX8Zz11daOn7MWE+iQImYMAETMCACZiAAVOl4ue97K7BhAmYgAETMAEDJmACBkzA9KdYese5tx3k0uc1YT6JAiZgwARMwIAJmIABU6WG1g/Q2861CQMmYAIGTMAEDJiACRgwVcqOswkTMAEDJmACBkzABAyYgCml6D/OJkzABAyYgAkYMAETMGACpoT8x9mECZiAARMwAQMmYAIGTMCUkh1nEyZgAgZMwAQMmIAJGDABU0oHoXopYlUEF0gAAAAASUVORK5CYII=", "草側面": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABNUlEQVR42u3csQ2CQBSAYTDE0tJYO4SVk1DrDo7gDlK7hptYG0tLG53hJZB3l/v+GgX88q64gH33OPw6VdPKTwBMwAQMmIAJGDABEzBgymmIfmD/2YaOf27evn/G7zdhlkQBEzBgAiZgwARMwIApqX4aj6HnEk/nb+gE02296A20dj0mzJIoYAIGTMAEDJiACRgwJRXeSyyt3XgJHf+6X02YgAkYMAETMGACJmDABEzxwu84l7Z3V/veoAkDJmACBkzABAyYgAkYMFVSeC+xtb270vZOTZglUcAEDJiACRgwARMwYEpqWPoEtb+DXNr1mDBLooAJGDABEzBgAiZgwJTU4nuJnmOc9/cxYZZEARMwYAImYMAETMCAKamh9hto7f8bTZglUcAEDJiACRgwARMwYErqD9UxOKaXezZNAAAAAElFTkSuQmCC", "蘋果": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABKElEQVR42u3csQnCQBSA4UTSS6YQsbM04ACu4gqWruAqDiDEBUTEKTJCnOGBR+6S76uD3PnzUrwidVW482k3Rp5/7deh339cn3VO911VFEUwwRAMwQRDMAQTDMEQbD7q3A4U3Q3e7u/QHY6Xw5jy/Kl3jybMKxHBEEwwBEMwwRAMwQRjIsl3id+uG5f0h2763i4RwQRDMAQTDMEQTDAEQ7A5Cu+9lrYbTC26ezRhXokIhmCCIRiCCYZgCCYYE2lyO9BnGELPb9vWhCEYggmGYAgmGIIhGIIJRnrZ7RKXths0YYIhGIIJhmAIJhiCIZhgFML3Ev/M9xIRTDAEQzDBEAzBBEMwBJuppvQLRHd3pe82TZhgCIZggiEYggmGYAgmGAAAAAAAGfsBzdYhDe+5p0EAAAAASUVORK5CYII=", "雪": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAABAUlEQVR42u3dsQ2AMAwAQUNJzQbsPxIbUNOGFQAROSH3NQ06OYUVxFRKKdFx+3E+en5bl55fN+YQMAETMGACJmDABEzAgCml6ekucbTdnQkTMGACJmDABEzAgAmYgCkiXuwSR6u13akJcyQKmIABEzABAyZgAgZMSVXfJbrHaMKACZiACRgwARMwYAImYL/IvcSPq707NWGORAETMGACJmDABEzAgCmp5naJ7jGaMGACJmDABEzAgAmYgAFTk/n3Smfva8IciQImYMAETMCACZiAAVNSw33j3Psu1IQ5EgVMwIAJmIABEzABA6ak/HvFhAmYgAETMAEDJmACBkzAdKcLez5CrCWfebEAAAAASUVORK5CYII="};
+// ---------- blocks ----------
+const B={AIR:0,GRASS:1,DIRT:2,STONE:3,GRAVEL:4,SAND:5,BEDROCK:6,LOG:7,LEAVES:8,PLANKS:9,GLASS:10,COAL_ORE:11,BRICK:12,SNOW:13,WATER:14,BOMB:15,NUKE:16,BLACKHOLE:17,VOID:18,ERROR:19,TABLE:20,TORCH:21};
+const BLOCK_INFO={
+ 1:{name:"草方塊",top:"草",side:"草側面",bottom:"泥土"},
+ 2:{name:"泥土",tex:"泥土"},
+ 3:{name:"石頭",tex:"石頭"},
+ 4:{name:"碎石",tex:"碎石"},
+ 5:{name:"沙子",tex:"沙子"},
+ 6:{name:"基底岩",tex:"基底岩"},
+ 7:{name:"原木",top:"原木頂",side:"原木",bottom:"原木頂"},
+ 8:{name:"樹葉",tex:"樹葉"},
+ 9:{name:"木板",tex:"木板"},
+ 10:{name:"玻璃",tex:"玻璃"},
+ 11:{name:"煤礦石",tex:"煤礦石",drop:"coal"},
+ 12:{name:"磚塊",tex:"磚塊"},
+ 13:{name:"雪",tex:"雪"},
+ 14:{name:"水",tex:"水"},
+ 15:{name:"炸彈",tex:"炸彈",bomb:{radius:3,fuse:2.5,damage:14}},
+ 16:{name:"核彈",tex:"核彈",bomb:{radius:8,fuse:3.5,damage:40}},
+ 17:{name:"黑洞炸彈",tex:"黑洞炸彈",bomb:{radius:4,fuse:2.5,damage:10,blackhole:true}},
+ 18:{name:"虛空炸彈",tex:"虛空炸彈",bomb:{radius:6,fuse:2.5,damage:4,void:true}},
+ 19:{name:"錯誤紋理",tex:"錯誤紋理"},
+ 20:{name:"工作台",top:"工作台",side:"工作台側面",bottom:"木板"},
+ 21:{name:"火把",tex:"火把"},
+};
+// items (non-block): id >= 100
+const ITEM={COAL:100,STICK:101,WOOD_PICK:102,STONE_PICK:103,APPLE:104};
+const ITEM_INFO={
+ 100:{name:"煤炭",tex:"煤炭"},
+ 101:{name:"木棍",tex:"木棍"},
+ 102:{name:"木鎬",tex:"木鎬",tool:1},
+ 103:{name:"石鎬",tex:"石鎬",tool:2},
+ 104:{name:"蘋果",tex:"蘋果",food:5},
+};
+const HARDNESS={1:0.45,2:0.45,3:2.2,4:0.5,5:0.45,7:1.2,8:0.2,9:0.9,10:0.3,11:2.6,12:1.8,13:0.3,15:0.4,16:0.4,17:0.4,18:0.4,19:0.5,20:1.0,21:0.1};
+const STONE_LIKE=new Set([3,11,12]);
+// Frozen ID registry (agreed with 原初之人 2027-01-01): published IDs never
+// renumber or reuse; new content appends. 255 is render-only sentinel.
+const BLOCK_REGISTRY={
+  0:{solid:false,mineable:false},1:{solid:true,mineable:true,drop:2},
+  2:{solid:true,mineable:true},3:{solid:true,mineable:true},
+  4:{solid:true,mineable:true},5:{solid:true,mineable:true},
+  6:{solid:true,mineable:true},7:{solid:true,mineable:true},
+  8:{solid:true,mineable:true},9:{solid:true,mineable:true},
+  10:{solid:true,mineable:true},11:{solid:true,mineable:true,drop:100,needsTool:true},
+  12:{solid:true,mineable:true},13:{solid:true,mineable:true},
+  14:{solid:false,mineable:false,fluid:true},15:{solid:true,mineable:true},
+  16:{solid:true,mineable:true},17:{solid:true,mineable:true},
+  18:{solid:true,mineable:true},19:{solid:true,mineable:true},
+  20:{solid:true,mineable:true},21:{solid:false,mineable:true,light:1}
+};
+function nameOf(id){return (BLOCK_INFO[id]||ITEM_INFO[id]||{}).name||"未知";}
+function breakTime(id){
+  if(player.mode==="creative")return 0;
+  let t=HARDNESS[id]??0.6;
+  const tool=(ITEM_INFO[hotbar[selSlot]]||{}).tool||0;
+  if(STONE_LIKE.has(id)){
+    if(tool===1)t*=0.45;else if(tool===2)t*=0.2;
+  }else if(tool>0)t*=0.7;
+  return t;
+}
+const PLACEABLE=[1,2,3,4,5,7,8,9,10,11,12,13,20,21,6,15,16,17,18,19];
+function isSolid(id){return id!==0&&id!==B.WATER&&id!==B.TORCH;}
+function isOpaque(id){return id!==0&&id!==B.WATER&&id!==B.GLASS&&id!==B.TORCH;}
+function texFor(id,dir){const i=BLOCK_INFO[id];if(!i)return "錯誤紋理";if(dir===1)return i.top||i.tex;if(dir===-1)return i.bottom||i.tex;return i.side||i.tex;}
+
+// ---------- world ----------
+const W=64,D=64,H=40,WATER_Y=11;
+let world=new Uint8Array(W*D*H);
+let seed=(Math.random()*1e9)|0;
+const idx=(x,y,z)=>(y*D+z)*W+x;
+const inWorld=(x,y,z)=>x>=0&&x<W&&y>=0&&y<H&&z>=0&&z<D;
+function getB(x,y,z){return inWorld(x,y,z)?world[idx(x,y,z)]:0;}
+let fluid=new Uint8Array(W*H*D); // format v3: 0 none, 1-8 water level
+function setB(x,y,z,id){
+  if(!inWorld(x,y,z))return;
+  world[idx(x,y,z)]=id;
+  fluid[idx(x,y,z)]=id===B.WATER?8:0;
+}
+
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function generateWorld(s){
+  seed=s;world=new Uint8Array(W*D*H);
+  const rnd=mulberry(s);
+  // value noise heightmap
+  const grid=[];const GS=9;
+  for(let i=0;i<GS*GS;i++)grid.push(rnd());
+  const noise=(x,z)=>{
+    const gx=x/(W-1)*(GS-1),gz=z/(D-1)*(GS-1);
+    const x0=Math.floor(gx),z0=Math.floor(gz),fx=gx-x0,fz=gz-z0;
+    const sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz);
+    const v=(a,b)=>grid[Math.min(GS-1,b)*GS+Math.min(GS-1,a)];
+    return v(x0,z0)*(1-sx)*(1-sz)+v(x0+1,z0)*sx*(1-sz)+v(x0,z0+1)*(1-sx)*sz+v(x0+1,z0+1)*sx*sz;
+  };
+  const heights=new Int16Array(W*D);
+  for(let z=0;z<D;z++)for(let x=0;x<W;x++){
+    const edge=Math.min(x,z,W-1-x,D-1-z);
+    const fall=Math.min(1,edge/7);
+    let h=Math.floor(8+noise(x,z)*13*fall+fall*2);
+    h=Math.max(4,Math.min(H-12,h));heights[z*W+x]=h;
+    for(let y=0;y<=h;y++){
+      let id;
+      if(y===0||(y===1&&rnd()<0.5))id=B.BEDROCK;
+      else if(y===h)id=h<=WATER_Y+1?B.SAND:(h>=19?B.SNOW:B.GRASS);
+      else if(y>h-3)id=h<=WATER_Y+1?B.SAND:B.DIRT;
+      else{
+        id=B.STONE;
+        const r=rnd();
+        if(r<0.012)id=B.COAL_ORE;else if(r<0.03)id=B.GRAVEL;
+      }
+      setB(x,y,z,id);
+    }
+    for(let y=h+1;y<=WATER_Y;y++)setB(x,y,z,B.WATER);
+  }
+  // trees
+  for(let n=0;n<70;n++){
+    const x=2+((rnd()*(W-4))|0),z=2+((rnd()*(D-4))|0),h=heights[z*W+x];
+    if(getB(x,h,z)!==B.GRASS||rnd()<0.45)continue;
+    const trunk=4+((rnd()*2)|0);
+    for(let y=h+1;y<=h+trunk;y++)setB(x,y,z,B.LOG);
+    for(let dy=trunk-1;dy<=trunk+1;dy++){
+      const r=dy===trunk+1?1:2;
+      for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+        if(dx===0&&dz===0&&dy<=trunk)continue;
+        if(Math.abs(dx)===r&&Math.abs(dz)===r&&rnd()<0.6)continue;
+        if(getB(x+dx,h+dy,z+dz)===0)setB(x+dx,h+dy,z+dz,B.LEAVES);
+      }
+    }
+    setB(x,h+trunk+2,z,B.LEAVES);
+  }
+  // guaranteed shallow coal near spawn (Solovia review): visible cluster
+  {
+    const cx=W/2,cz=D/2;
+    let placed=0;
+    for(let r=4;r<14&&placed<4;r++){
+      for(let a=0;a<12&&placed<4;a++){
+        const x=cx+Math.round(Math.cos(a/12*Math.PI*2)*r);
+        const z=cz+Math.round(Math.sin(a/12*Math.PI*2)*r);
+        const h=heights[z*W+x];
+        if(h>WATER_Y+1&&getB(x,h,z)===B.GRASS){
+          setB(x,h,z,B.COAL_ORE);
+          if(placed<2)setB(x,h-1,z,B.COAL_ORE);
+          placed++;
+        }
+      }
+    }
+  }
+  return heights;
+}
+function surfaceY(x,z){for(let y=H-1;y>=0;y--){const id=getB(x,y,z);if(isSolid(id))return y;}return 20;}
+
+// ---------- WebGL ----------
+const canvas=document.getElementById("game");
+const gl=canvas.getContext("webgl",{antialias:false})||canvas.getContext("experimental-webgl");
+if(!gl){document.querySelector("#menu p").textContent="這個瀏覽器不支援 WebGL，無法啟動 SoloCraft。";}
+const VS=`attribute vec3 p;attribute vec2 uv;attribute float sh;attribute float al;attribute vec3 col;
+uniform mat4 mvp;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;
+void main(){vUv=uv;vSh=sh;vAl=al;vCol=col;vec4 wp=mvp*vec4(p,1.0);vDist=-wp.z;gl_Position=wp;}`;
+const FS=`precision mediump float;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;
+uniform sampler2D tex;uniform vec3 fogColor;uniform float dayLight;
+void main(){vec4 c=texture2D(tex,vUv);if(c.a<0.05)discard;
+vec3 col=c.rgb*vCol*vSh*dayLight;
+float f=smoothstep(38.0,86.0,vDist);
+gl_FragColor=vec4(mix(col,fogColor,f),c.a*vAl);}`;
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s;}
+const prog=gl.createProgram();
+gl.attachShader(prog,shader(gl.VERTEX_SHADER,VS));
+gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,FS));
+gl.linkProgram(prog);gl.useProgram(prog);
+const aP=gl.getAttribLocation(prog,"p"),aUv=gl.getAttribLocation(prog,"uv"),
+      aSh=gl.getAttribLocation(prog,"sh"),aAl=gl.getAttribLocation(prog,"al"),aCol=gl.getAttribLocation(prog,"col");
+const uMvp=gl.getUniformLocation(prog,"mvp"),uFog=gl.getUniformLocation(prog,"fogColor"),
+      uDay=gl.getUniformLocation(prog,"dayLight");
+
+// texture atlas
+const TILE_NAMES=[...new Set([...Object.values(BLOCK_INFO).flatMap(i=>[i.tex,i.top,i.side,i.bottom].filter(Boolean)),...Object.values(ITEM_INFO).map(i=>i.tex)])];
+const ATLAS_COLS=8,TILE=108;
+const atlasRows=Math.ceil(TILE_NAMES.length/ATLAS_COLS);
+const tileUV={};
+let atlasReady=false;
+(function buildAtlas(){
+  const c=document.createElement("canvas");
+  c.width=ATLAS_COLS*TILE;c.height=atlasRows*TILE;
+  const ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;
+  let loaded=0;
+  TILE_NAMES.forEach((name,i)=>{
+    const tx=(i%ATLAS_COLS)*TILE,ty=Math.floor(i/ATLAS_COLS)*TILE;
+    const inset=0.6;
+    tileUV[name]=[(tx+inset)/c.width,(ty+inset)/c.height,(tx+TILE-inset)/c.width,(ty+TILE-inset)/c.height];
+    const img=new Image();
+    img.onload=()=>{
+      ctx.drawImage(img,tx,ty,TILE,TILE);
+      if(++loaded===TILE_NAMES.length){
+        const tex=gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D,tex);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+        atlasReady=true;rebuildMesh();
+      }
+    };
+    img.onerror=()=>{if(++loaded===TILE_NAMES.length){atlasReady=true;rebuildMesh();}};
+    img.src=ASSETS[name]||ASSETS["錯誤紋理"];
+  });
+})();
+
+// face tables: dir, shade, 4 corners (x,y,z,u,v)
+const FACES=[
+ {d:[1,0,0],sh:0.78,c:[[1,0,1,0,1],[1,1,1,0,0],[1,1,0,1,0],[1,0,0,1,1]]},
+ {d:[-1,0,0],sh:0.78,c:[[0,0,0,0,1],[0,1,0,0,0],[0,1,1,1,0],[0,0,1,1,1]]},
+ {d:[0,1,0],sh:1.0,dir:1,c:[[0,1,1,0,1],[1,1,1,1,1],[1,1,0,1,0],[0,1,0,0,0]]},
+ {d:[0,-1,0],sh:0.55,dir:-1,c:[[0,0,0,0,1],[1,0,0,1,1],[1,0,1,1,0],[0,0,1,0,0]]},
+ {d:[0,0,1],sh:0.88,c:[[0,0,1,0,1],[0,1,1,0,0],[1,1,1,1,0],[1,0,1,1,1]]},
+ {d:[0,0,-1],sh:0.88,c:[[1,0,0,0,1],[1,1,0,0,0],[0,1,0,1,0],[0,0,0,1,1]]},
+];
+let meshBuf=null,meshCount=0,transBuf=null,transCount=0;
+function buildMeshData(){
+  const opaque=[],trans=[];
+  for(let y=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<W;x++){
+    const id=world[idx(x,y,z)];if(!id)continue;
+    const isWater=id===B.WATER;
+    const arr=isWater?trans:opaque;
+    for(const f of FACES){
+      const nx=x+f.d[0],ny=y+f.d[1],nz=z+f.d[2];
+      const nid=getB(nx,ny,nz);
+      if(isWater){if(nid===B.WATER)continue;if(f.d[1]===-1)continue;}
+      else if(isOpaque(nid))continue;
+      else if(id===B.GLASS&&nid===B.GLASS)continue;
+      const uv=tileUV[texFor(id,f.dir||0)]||tileUV["錯誤紋理"];
+      const alpha=isWater?0.72:1;
+      const yOff=isWater&&f.d[1]===1?-0.12:0;
+      const quad=f.c.map(c=>[x+c[0],y+c[1]+(c[1]===1?yOff:0),z+c[2],
+        uv[0]+(uv[2]-uv[0])*c[3],uv[1]+(uv[3]-uv[1])*c[4],f.sh,alpha,1,1,1]);
+      arr.push(...quad[0],...quad[1],...quad[2],...quad[0],...quad[2],...quad[3]);
+    }
+  }
+  return{opaque:new Float32Array(opaque),trans:new Float32Array(trans)};
+}
+function uploadMesh(data){
+  const mk=(arr)=>{
+    const buf=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);
+    return{buf,count:arr.length/10};
+  };
+  if(meshBuf)gl.deleteBuffer(meshBuf);
+  if(transBuf)gl.deleteBuffer(transBuf);
+  const a=mk(data.opaque);meshBuf=a.buf;meshCount=a.count;
+  const b=mk(data.trans);transBuf=b.buf;transCount=b.count;
+}
+let meshDirty=true;
+function rebuildMesh(){if(!atlasReady)return;uploadMesh(buildMeshData());meshDirty=false;}
+
+// clouds: blocky white slabs
+let cloudBuf=null,cloudCount=0;
+(function buildClouds(){
+  const rnd=mulberry(777);const verts=[];
+  const uv=tileUV["雪"]||[0,0,0.1,0.1];
+  for(let i=0;i<46;i++){
+    const cx=rnd()*110-24,cz=rnd()*110-24,w=5+rnd()*9,d=3+rnd()*6,y=35+rnd()*2;
+    const quad=[[cx,y,cz],[cx+w,y,cz],[cx+w,y,cz+d],[cx,y,cz+d]];
+    const order=[0,2,1,0,3,2];
+    for(const k of order){const q=quad[k];verts.push(q[0],q[1],q[2],uv[0],uv[1],1,0.55,1,1,1);}
+  }
+  cloudBuf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,cloudBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
+  cloudCount=verts.length/10;
+})();
+
+// matrix helpers
+function perspective(fov,asp,near,far){
+  const f=1/Math.tan(fov/2),nf=1/(near-far);
+  return[f/asp,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0];
+}
+function viewMatrix(eye,yaw,pitch){
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  // forward = (-sy*cp, sp, -cy*cp) with yaw=0 facing -z
+  const f=[-sy*cp,sp,-cy*cp];
+  const r=[cy,0,-sy];
+  const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+  return[
+    r[0],u[0],-f[0],0,
+    r[1],u[1],-f[1],0,
+    r[2],u[2],-f[2],0,
+    -(r[0]*eye[0]+r[1]*eye[1]+r[2]*eye[2]),
+    -(u[0]*eye[0]+u[1]*eye[1]+u[2]*eye[2]),
+    (f[0]*eye[0]+f[1]*eye[1]+f[2]*eye[2]),1];
+}
+function mulMat(a,b){
+  const o=new Array(16).fill(0);
+  for(let c=0;c<4;c++)for(let r=0;r<4;r++)
+    for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];
+  return o;
+}
+
+// ---------- player ----------
+const player={
+  pos:[W/2+0.5,24,D/2+0.5],vel:[0,0,0],yaw:0,pitch:-0.15,
+  onGround:false,fly:false,health:20,mode:"creative",
+};
+const PW=0.3,PH=1.8,EYE=1.62;
+let inventory={},coal=0;
+let hotbar=[B.GRASS,B.DIRT,B.STONE,B.PLANKS,B.LOG,B.GLASS,B.SAND,B.BOMB,B.NUKE];
+let selSlot=0;
+function resetPlayer(){
+  const x=W/2,z=D/2;
+  player.pos=[x+0.5,surfaceY(x,z)+1.01,z+0.5];
+  player.vel=[0,0,0];player.yaw=0;player.pitch=-0.12;player.health=20;
+}
+function collides(pos){
+  const x0=Math.floor(pos[0]-PW),x1=Math.floor(pos[0]+PW);
+  const y0=Math.floor(pos[1]),y1=Math.floor(pos[1]+PH-0.001);
+  const z0=Math.floor(pos[2]-PW),z1=Math.floor(pos[2]+PW);
+  for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)
+    if(isSolid(getB(x,y,z)))return true;
+  return false;
+}
+function moveAxis(axis,amount){
+  if(amount===0)return;
+  player.pos[axis]+=amount;
+  if(collides(player.pos)){
+    if(axis===1){
+      if(amount<0){player.pos[1]=Math.floor(player.pos[1])+1;player.onGround=true;}
+      else player.pos[1]=Math.floor(player.pos[1]+PH)-PH-0.001;
+      player.vel[1]=0;
+    }else{
+      const dir=Math.sign(amount);
+      if(axis===0)player.pos[0]=dir>0?Math.floor(player.pos[0]+PW)-PW-0.001:Math.floor(player.pos[0]-PW)+1+PW+0.001;
+      else player.pos[2]=dir>0?Math.floor(player.pos[2]+PW)-PW-0.001:Math.floor(player.pos[2]-PW)+1+PW+0.001;
+    }
+    if(collides(player.pos))player.pos[axis]-=amount; // safety
+  }
+}
+function inWater(){
+  const id=getB(Math.floor(player.pos[0]),Math.floor(player.pos[1]+0.6),Math.floor(player.pos[2]));
+  return id===B.WATER;
+}
+
+// ---------- particles & sound ----------
+let particles=[];
+function burst(x,y,z,color,n,speed,life,grav){
+  for(let i=0;i<n;i++){
+    particles.push({p:[x,y,z],
+      v:[(Math.random()-0.5)*speed,Math.random()*speed*0.9,(Math.random()-0.5)*speed],
+      life:life*(0.5+Math.random()*0.8),t:0,color,grav:grav??14,size:3+Math.random()*4});
+  }
+  if(particles.length>900)particles.splice(0,particles.length-900);
+}
+const BLOCK_COLOR={1:[0,0.75,0.2],2:[0.61,0.35,0.24],3:[0.7,0.7,0.7],4:[0.6,0.59,0.6],5:[0.96,0.89,0.61],6:[0.16,0.16,0.16],7:[0.54,0.35,0.17],8:[0.12,0.62,0.23],9:[0.79,0.64,0.37],10:[0.81,0.94,0.95],11:[0.13,0.13,0.13],12:[0.7,0.23,0.18],13:[1,1,1],15:[0.88,0.09,0.13],16:[1,0.95,0],17:[0.05,0.05,0.08],18:[0.92,0.91,0.92],19:[0.95,0.04,0.95]};
+let audioCtx=null;
+function beep(freq,dur,type,vol){
+  try{
+    audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||"square";o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.05,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function boomSound(big){
+  try{
+    audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+    const dur=big?1.1:0.55,len=audioCtx.sampleRate*dur;
+    const buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+    const d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+    const src=audioCtx.createBufferSource();src.buffer=buf;
+    const f=audioCtx.createBiquadFilter();f.type="lowpass";f.frequency.value=big?320:520;
+    const g=audioCtx.createGain();g.gain.value=big?0.5:0.32;
+    src.connect(f).connect(g).connect(audioCtx.destination);src.start();
+  }catch(e){}
+}
+
+// ---------- raycast ----------
+function lookDir(){
+  const cp=Math.cos(player.pitch);
+  return[-Math.sin(player.yaw)*cp,Math.sin(player.pitch),-Math.cos(player.yaw)*cp];
+}
+function raycast(maxDist){
+  const eye=[player.pos[0],player.pos[1]+EYE,player.pos[2]];
+  const d=lookDir();
+  let x=Math.floor(eye[0]),y=Math.floor(eye[1]),z=Math.floor(eye[2]);
+  const step=[Math.sign(d[0]),Math.sign(d[1]),Math.sign(d[2])];
+  const tDelta=[Math.abs(1/(d[0]||1e-9)),Math.abs(1/(d[1]||1e-9)),Math.abs(1/(d[2]||1e-9))];
+  const frac=[eye[0]-x,eye[1]-y,eye[2]-z];
+  let tMax=[
+    step[0]>0?(1-frac[0])*tDelta[0]:frac[0]*tDelta[0],
+    step[1]>0?(1-frac[1])*tDelta[1]:frac[1]*tDelta[1],
+    step[2]>0?(1-frac[2])*tDelta[2]:frac[2]*tDelta[2]];
+  let normal=[0,0,0],t=0;
+  for(let i=0;i<128;i++){
+    const id=getB(x,y,z);
+    if(id&&id!==B.WATER&&i>0)return{x,y,z,id,normal,dist:t};
+    if(tMax[0]<tMax[1]&&tMax[0]<tMax[2]){x+=step[0];t=tMax[0];tMax[0]+=tDelta[0];normal=[-step[0],0,0];}
+    else if(tMax[1]<tMax[2]){y+=step[1];t=tMax[1];tMax[1]+=tDelta[1];normal=[0,-step[1],0];}
+    else{z+=step[2];t=tMax[2];tMax[2]+=tDelta[2];normal=[0,0,-step[2]];}
+    if(t>maxDist)return null;
+  }
+  return null;
+}
+
+// ---------- actions ----------
+const fuses=new Map(); // "x,y,z" -> {t, id}
+const blackholes=[];   // {p:[x,y,z], t}
+let shake=0;
+function toast(msg){
+  const el=document.getElementById("toast");
+  el.textContent=msg;el.style.opacity=1;
+  clearTimeout(toast._t);toast._t=setTimeout(()=>el.style.opacity=0,1800);
+}
+let coalCollected=0,leavesSinceApple=0;
+function countOf(id){
+  if(id===ITEM.COAL)return coal;
+  return inventory[id]||0;
+}
+function give(id,n){
+  n=n||1;
+  if(id===ITEM.COAL){coal+=n;coalCollected+=n;}
+  else if(BLOCK_INFO[id]&&BLOCK_INFO[id].drop==="coal"){coal+=n;coalCollected+=n;}
+  else inventory[id]=(inventory[id]||0)+n;
+  renderHotbar();renderGoal();
+}
+function consume(id,n){
+  n=n||1;
+  if(countOf(id)<n)return false;
+  if(id===ITEM.COAL)coal-=n;else inventory[id]-=n;
+  renderHotbar();return true;
+}
+function renderGoal(){
+  const el=document.getElementById("goalLine");
+  if(!el)return;
+  if(player.mode!=="survival"){el.textContent="";return;}
+  const hasPick=countOf(ITEM.WOOD_PICK)>0||countOf(ITEM.STONE_PICK)>0;
+  el.textContent=
+    coalCollected>=10?"目標達成：收集 10 煤炭 ✓":
+    coalCollected>=3?`目標：累計收集煤炭 ${coalCollected}/10`:
+    hasPick?`目標：用鎬挖煤礦石，累計收集煤炭 ${coalCollected}/3`:
+    (countOf(B.PLANKS)>0||countOf(ITEM.STICK)>0)?"目標：合成一把木鎬":
+    countOf(B.LOG)>0?"目標：把原木合成木板":
+    "目標：挖 1 根原木";
+}
+// dropped items in the world
+let drops=[];
+function spawnDrop(id,x,y,z){
+  drops.push({id,p:[x,y,z],v:[(Math.random()-0.5)*1.6,2.6,(Math.random()-0.5)*1.6],t:0});
+  if(drops.length>120)drops.splice(0,drops.length-120);
+}
+function updateDrops(dt){
+  for(let i=drops.length-1;i>=0;i--){
+    const d=drops[i];d.t+=dt;
+    d.v[1]-=16*dt;
+    d.p[0]+=d.v[0]*dt;d.p[1]+=d.v[1]*dt;d.p[2]+=d.v[2]*dt;
+    const below=getB(Math.floor(d.p[0]),Math.floor(d.p[1]-0.25),Math.floor(d.p[2]));
+    if(isSolid(below)&&d.v[1]<0){d.p[1]=Math.floor(d.p[1]-0.25)+1.25;d.v=[0,0,0];}
+    const dist=Math.hypot(player.pos[0]-d.p[0],player.pos[1]+0.8-d.p[1],player.pos[2]-d.p[2]);
+    if(d.t>0.45&&dist<2.2){
+      const k=(2.2-dist)*6*dt;
+      d.p[0]+=(player.pos[0]-d.p[0])*k;
+      d.p[1]+=(player.pos[1]+0.8-d.p[1])*k;
+      d.p[2]+=(player.pos[2]-d.p[2])*k;
+    }
+    if(d.t>0.45&&dist<0.85){
+      give(d.id,1);
+      toast("拾取 "+nameOf(d.id));
+      beep(660,0.07,"square",0.04);
+      drops.splice(i,1);scheduleSave();
+    }else if(d.t>180||d.p[1]<-10)drops.splice(i,1);
+  }
+}
+// crafting recipes: multiset of ingredient ids -> output
+const RECIPES=[
+  {in:{[B.LOG]:1},out:B.PLANKS,n:4,label:"原木 ×1 → 木板 ×4"},
+  {in:{[B.PLANKS]:2},out:ITEM.STICK,n:4,label:"木板 ×2 → 木棍 ×4"},
+  {in:{[B.PLANKS]:2,[ITEM.STICK]:2},out:ITEM.WOOD_PICK,n:1,label:"木板 ×2＋木棍 ×2 → 木鎬"},
+  {in:{[B.STONE]:2,[ITEM.STICK]:2},out:ITEM.STONE_PICK,n:1,label:"石頭 ×2＋木棍 ×2 → 石鎬"},
+  {in:{[ITEM.COAL]:1,[ITEM.STICK]:1},out:B.TORCH,n:4,label:"煤炭 ×1＋木棍 ×1 → 火把 ×4"},
+  {in:{[B.PLANKS]:4},out:B.TABLE,n:1,label:"木板 ×4 → 工作台"},
+  {in:{[ITEM.COAL]:2,[B.GRAVEL]:2},out:B.BOMB,n:1,label:"煤炭 ×2＋碎石 ×2 → 炸彈"},
+];
+let craftGrid=[0,0,0,0];
+function craftResult(){
+  const counts={};
+  for(const id of craftGrid)if(id)counts[id]=(counts[id]||0)+1;
+  if(!Object.keys(counts).length)return null;
+  for(const r of RECIPES){
+    const keys=Object.keys(r.in);
+    if(keys.length!==Object.keys(counts).length)continue;
+    if(keys.every(k=>counts[k]===r.in[k]))return r;
+  }
+  return null;
+}
+let breakTarget=null,breakProgress=0;
+function completeBreak(hit){
+  setB(hit.x,hit.y,hit.z,0);
+  fuses.delete(hit.x+","+hit.y+","+hit.z);
+  burst(hit.x+0.5,hit.y+0.5,hit.z+0.5,BLOCK_COLOR[hit.id]||[0.7,0.7,0.7],16,4.5,0.55);
+  beep(160+Math.random()*80,0.08,"square",0.04);
+  if(player.mode==="survival"){
+    const tool=(ITEM_INFO[hotbar[selSlot]]||{}).tool||0;
+    if(hit.id===B.COAL_ORE&&tool===0){
+      toast("徒手挖煤礦石不會掉煤炭，先合成木鎬");
+    }else{
+      const dropId=hit.id===B.COAL_ORE?ITEM.COAL:hit.id;
+      spawnDrop(dropId,hit.x+0.5,hit.y+0.6,hit.z+0.5);
+    }
+    if(hit.id===B.LEAVES){
+      leavesSinceApple++;
+      if(Math.random()<0.12||leavesSinceApple>=15){
+        spawnDrop(ITEM.APPLE,hit.x+0.5,hit.y+0.6,hit.z+0.5);
+        leavesSinceApple=0;
+      }
+    }
+  }
+  meshDirty=true;scheduleSave();
+}
+function breakBlock(){
+  // creative: instant. survival: handled by hold-progress in frame loop.
+  const hit=raycast(7);if(!hit)return;
+  if(hit.id===B.BEDROCK){toast("基底岩挖不動");beep(90,0.12,"square",0.05);return;}
+  if(player.mode==="creative")completeBreak(hit);
+}
+function updateBreaking(dt,holding){
+  const bar=document.getElementById("breakBar");
+  if(!holding||player.mode!=="survival"){
+    breakTarget=null;breakProgress=0;bar.classList.add("hidden");return;
+  }
+  const hit=raycast(7);
+  if(!hit||hit.id===B.BEDROCK){
+    if(hit&&hit.id===B.BEDROCK&&breakTarget!=="bedrock"){
+      toast("基底岩挖不動");breakTarget="bedrock";
+    }
+    breakProgress=0;bar.classList.add("hidden");return;
+  }
+  const key=hit.x+","+hit.y+","+hit.z;
+  if(breakTarget!==key){breakTarget=key;breakProgress=0;}
+  breakProgress+=dt/Math.max(0.05,breakTime(hit.id));
+  bar.classList.remove("hidden");
+  document.getElementById("breakFill").style.width=Math.min(100,breakProgress*100)+"%";
+  if(Math.random()<0.35)
+    burst(hit.x+0.5,hit.y+0.5,hit.z+0.5,BLOCK_COLOR[hit.id]||[0.7,0.7,0.7],2,2.2,0.35);
+  if(breakProgress>=1){
+    completeBreak(hit);
+    breakTarget=null;breakProgress=0;bar.classList.add("hidden");
+  }
+}
+function placeBlock(){
+  const id=hotbar[selSlot];
+  const item=ITEM_INFO[id];
+  if(item){
+    if(item.food){
+      if(player.health>=20){toast("血量已滿");return;}
+      if(player.mode==="survival"&&!consume(id,1)){toast("沒有蘋果了");return;}
+      player.health=Math.min(20,player.health+item.food);
+      renderHearts();beep(520,0.1,"square",0.05);
+      toast("吃下蘋果，回復血量");scheduleSave();
+    }else if(item.tool)toast(nameOf(id)+"：按住挖掘，挖石頭更快");
+    else toast(nameOf(id)+"是合成材料，開方塊選單合成");
+    return;
+  }
+  const hit=raycast(7);if(!hit)return;
+  const x=hit.x+hit.normal[0],y=hit.y+hit.normal[1],z=hit.z+hit.normal[2];
+  if(!inWorld(x,y,z))return;
+  const cur=getB(x,y,z);
+  if(cur!==0&&cur!==B.WATER)return;
+  // don't place inside player
+  const p=player.pos;
+  if(isSolid(id)&&x+1>p[0]-PW&&x<p[0]+PW&&z+1>p[2]-PW&&z<p[2]+PW&&y+1>p[1]&&y<p[1]+PH)return;
+  if(player.mode==="survival"&&!consume(id,1)){
+    toast("沒有"+BLOCK_INFO[id].name+"了，先去挖掘或合成");beep(110,0.12,"square",0.05);return;
+  }
+  setB(x,y,z,id);
+  beep(240,0.06,"square",0.035);
+  const info=BLOCK_INFO[id];
+  if(info&&info.bomb){
+    fuses.set(x+","+y+","+z,{t:info.bomb.fuse,id,x,y,z,beepT:0});
+    toast(info.name+"已引燃，"+info.bomb.fuse+" 秒後爆炸，快跑！");
+  }
+  renderHotbar();meshDirty=true;scheduleSave();
+}
+function explode(cx,cy,cz,id){
+  const info=BLOCK_INFO[id];const cfg=info.bomb;
+  const r=cfg.radius;
+  let removed=0;
+  for(let y=Math.floor(cy-r);y<=cy+r;y++)
+  for(let z=Math.floor(cz-r);z<=cz+r;z++)
+  for(let x=Math.floor(cx-r);x<=cx+r;x++){
+    if(!inWorld(x,y,z))continue;
+    const dist=Math.sqrt((x+0.5-cx)**2+(y+0.5-cy)**2+(z+0.5-cz)**2);
+    if(dist>r+0.4)continue;
+    const bid=getB(x,y,z);
+    if(!bid||bid===B.BEDROCK||bid===B.WATER)continue;
+    if(BLOCK_INFO[bid]&&BLOCK_INFO[bid].bomb&&!(x+0.5===cx&&y+0.5===cy&&z+0.5===cz)){
+      const key=x+","+y+","+z;
+      if(!fuses.has(key))fuses.set(key,{t:0.18,id:bid,x,y,z,beepT:0});
+      continue;
+    }
+    setB(x,y,z,0);removed++;
+    if(Math.random()<0.25)burst(x+0.5,y+0.5,z+0.5,BLOCK_COLOR[bid]||[0.6,0.6,0.6],3,6,0.7);
+  }
+  const col=cfg.void?[0.95,0.95,1]:cfg.blackhole?[0.25,0.1,0.45]:(id===B.NUKE?[1,0.8,0.15]:[1,0.45,0.1]);
+  burst(cx,cy,cz,col,id===B.NUKE?160:70,id===B.NUKE?15:9,1.1,5);
+  burst(cx,cy,cz,[0.35,0.35,0.35],40,6,1.4,-2);
+  boomSound(id===B.NUKE);
+  const pd=Math.hypot(player.pos[0]-cx,player.pos[1]+0.9-cy,player.pos[2]-cz);
+  shake=Math.min(0.7,7/Math.max(3,pd));
+  if(player.mode==="survival"&&pd<r+3){
+    const dmg=Math.round(cfg.damage*Math.max(0,1-pd/(r+3)));
+    if(dmg>0)damage(dmg);
+  }
+  // knockback
+  if(pd<r+4&&pd>0.1){
+    const k=(r+4-pd)*1.6;
+    player.vel[0]+=(player.pos[0]-cx)/pd*k;
+    player.vel[1]+=Math.max(2,k*0.55);
+    player.vel[2]+=(player.pos[2]-cz)/pd*k;
+  }
+  meshDirty=true;scheduleSave();
+  return removed;
+}
+function damage(n){
+  player.health-=n;beep(70,0.2,"sawtooth",0.07);renderHearts();
+  if(player.health<=0){
+    toast("你倒下了，在出生點重生");
+    burst(player.pos[0],player.pos[1]+1,player.pos[2],[0.9,0.2,0.2],40,5,0.9);
+    resetPlayer();renderHearts();
+  }
+}
+function updateFuses(dt){
+  for(const[key,f]of[...fuses]){
+    if(getB(f.x,f.y,f.z)!==f.id){fuses.delete(key);continue;}
+    f.t-=dt;f.beepT-=dt;
+    if(f.beepT<=0){beep(f.t<0.6?1200:800,0.06,"square",0.045);f.beepT=Math.max(0.12,f.t*0.35);}
+    if(Math.random()<0.5)burst(f.x+0.5,f.y+1.05,f.z+0.5,[1,0.75,0.2],1,0.8,0.35,-3);
+    if(f.t<=0){
+      fuses.delete(key);
+      const cfg=BLOCK_INFO[f.id].bomb;
+      if(cfg.blackhole){
+        blackholes.push({p:[f.x+0.5,f.y+0.5,f.z+0.5],t:1.3,id:f.id});
+        setB(f.x,f.y,f.z,0);meshDirty=true;
+        toast("黑洞形成中…");
+      }else{
+        setB(f.x,f.y,f.z,0);
+        explode(f.x+0.5,f.y+0.5,f.z+0.5,f.id);
+      }
+    }
+  }
+  for(let i=blackholes.length-1;i>=0;i--){
+    const bh=blackholes[i];bh.t-=dt;
+    burst(bh.p[0]+(Math.random()-0.5)*5,bh.p[1]+(Math.random()-0.5)*5,bh.p[2]+(Math.random()-0.5)*5,[0.45,0.2,0.8],2,1,0.4,0);
+    const d=[bh.p[0]-player.pos[0],bh.p[1]-(player.pos[1]+0.9),bh.p[2]-player.pos[2]];
+    const dist=Math.hypot(...d);
+    if(dist>1.2&&dist<11){
+      const pull=26/Math.max(2,dist);
+      player.vel[0]+=d[0]/dist*pull*dt*3;
+      player.vel[1]+=d[1]/dist*pull*dt*2.2;
+      player.vel[2]+=d[2]/dist*pull*dt*3;
+    }
+    if(bh.t<=0){blackholes.splice(i,1);explode(bh.p[0],bh.p[1],bh.p[2],bh.id);}
+  }
+}
+
+// ---------- save / load ----------
+const SAVE_KEY="solocraft-save-v1";
+let saveTimer=null;
+function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(saveGame,700);}
+function saveGame(){
+  try{
+    const enc=a=>{let bin="";for(let i=0;i<a.length;i+=8192)bin+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(bin);};
+    localStorage.setItem(SAVE_KEY,JSON.stringify({
+      seed,world:enc(world),fluid:enc(fluid),pos:player.pos,yaw:player.yaw,pitch:player.pitch,
+      formatVersion:3,worldSize:[W,H,D],savedAt:Date.now(),
+      mode:player.mode,inventory,coal,coalCollected,leavesSinceApple,hotbar,health:player.health,
+    }));
+  }catch(e){}
+}
+function loadGame(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
+    const s=JSON.parse(raw);
+    const bin=atob(s.world);
+    if(bin.length!==W*D*H)return false;
+    world=new Uint8Array(W*D*H);
+    for(let i=0;i<bin.length;i++)world[i]=bin.charCodeAt(i);
+    fluid=new Uint8Array(W*D*H);
+    if(s.fluid){const fb=atob(s.fluid);for(let i=0;i<Math.min(fb.length,fluid.length);i++)fluid[i]=fb.charCodeAt(i);}
+    else for(let i=0;i<world.length;i++)if(world[i]===B.WATER)fluid[i]=8; // v2 migration
+    seed=s.seed;player.pos=s.pos;player.yaw=s.yaw;player.pitch=s.pitch;
+    player.mode=s.mode||"creative";inventory=s.inventory||{};coal=s.coal||0;
+    if(Array.isArray(s.hotbar)&&s.hotbar.length===9)hotbar=s.hotbar;
+    player.health=s.health??20;coalCollected=s.coalCollected||0;leavesSinceApple=s.leavesSinceApple||0;
+    return true;
+  }catch(e){return false;}
+}
+
+// ---------- UI ----------
+const $=id=>document.getElementById(id);
+function iconFor(id){
+  const info=BLOCK_INFO[id]||ITEM_INFO[id];
+  if(!info)return ASSETS["錯誤紋理"];
+  return ASSETS[info.side||info.tex]||ASSETS["錯誤紋理"];
+}
+function renderHotbar(){
+  const bar=$("hotbar");bar.innerHTML="";
+  hotbar.forEach((id,i)=>{
+    const d=document.createElement("div");
+    d.className="slot"+(i===selSlot?" sel":"");
+    const cnt=player.mode==="survival"?countOf(id):"∞";
+    d.innerHTML=`<img src="${iconFor(id)}" alt=""><span class="key">${i+1}</span><span class="cnt">${cnt}</span>`;
+    d.title=nameOf(id);
+    d.addEventListener("pointerdown",e=>{e.stopPropagation();selectSlot(i);});
+    bar.appendChild(d);
+  });
+}
+function selectSlot(i){
+  selSlot=i;renderHotbar();
+  toast(nameOf(hotbar[i]));
+}
+function renderHearts(){
+  if(player.mode==="creative"){$("hearts").textContent="";return;}
+  const full=Math.max(0,Math.ceil(player.health/2));
+  $("hearts").textContent="❤️".repeat(full)+"🖤".repeat(Math.max(0,10-full));
+}
+function renderMode(){
+  const label=player.mode==="creative"?"創造":"生存";
+  $("btnMode").textContent=label;
+  $("btnMode2").textContent="模式："+label;
+  $("modeLine").textContent=label+"模式"+(player.fly?" · 飛行中":"")+(coal?` · 煤炭 ${coal}`:"");
+  renderHotbar();renderHearts();renderGoal();
+}
+function toggleMode(){
+  player.mode=player.mode==="creative"?"survival":"creative";
+  if(player.mode==="survival"&&Object.keys(inventory).length===0){
+    inventory={[B.DIRT]:16,[B.PLANKS]:12,[B.BOMB]:2,[ITEM.APPLE]:2};
+    toast("生存模式：挖掘取得方塊，放置會消耗");
+  }else toast(player.mode==="creative"?"創造模式：方塊無限":"生存模式");
+  renderMode();scheduleSave();
+}
+function renderInventory(){
+  const grid=$("invGrid");grid.innerHTML="";
+  const addItem=(id)=>{
+    const d=document.createElement("div");
+    d.className="invItem"+(hotbar[selSlot]===id?" sel":"");
+    const cnt=player.mode==="survival"?` ×${countOf(id)}`:"";
+    d.innerHTML=`<img src="${iconFor(id)}" alt=""><div>${nameOf(id)}${cnt}</div>`;
+    d.addEventListener("click",()=>{
+      hotbar[selSlot]=id;renderHotbar();renderInventory();scheduleSave();
+      toast(nameOf(id)+" 已放進快捷欄 "+(selSlot+1));
+    });
+    grid.appendChild(d);
+  };
+  for(const id of PLACEABLE)addItem(id);
+  for(const id of[ITEM.COAL,ITEM.STICK,ITEM.WOOD_PICK,ITEM.STONE_PICK,ITEM.APPLE])addItem(id);
+  renderCrafting();
+}
+function renderCrafting(){
+  const grid=$("craftGrid");grid.innerHTML="";
+  craftGrid.forEach((id,i)=>{
+    const d=document.createElement("div");
+    d.className="craftSlot";
+    if(id)d.innerHTML=`<img src="${iconFor(id)}" alt="" title="${nameOf(id)}">`;
+    d.addEventListener("click",()=>{craftGrid[i]=0;renderCrafting();});
+    grid.appendChild(d);
+  });
+  const res=craftResult();
+  const rEl=$("craftResult");
+  if(res){
+    rEl.className="";
+    rEl.innerHTML=`<img src="${iconFor(res.out)}" alt=""><div>${nameOf(res.out)} ×${res.n}</div>`;
+  }else{
+    rEl.className="empty";rEl.textContent="結果";
+  }
+  const mats=$("craftMats");mats.innerHTML="";
+  const MATS=[B.LOG,B.PLANKS,B.STONE,B.GRAVEL,ITEM.STICK,ITEM.COAL];
+  for(const id of MATS){
+    const inGrid=craftGrid.filter(x=>x===id).length;
+    const avail=player.mode==="creative"?Infinity:countOf(id)-inGrid;
+    const d=document.createElement("div");
+    d.className="invItem";
+    d.style.minWidth="64px";
+    d.innerHTML=`<img src="${iconFor(id)}" alt=""><div>${nameOf(id)}${player.mode==="survival"?" ×"+Math.max(0,avail):""}</div>`;
+    d.addEventListener("click",()=>{
+      const empty=craftGrid.indexOf(0);
+      if(empty<0){toast("合成格滿了，點格子可取出");return;}
+      if(avail<=0){toast("沒有"+nameOf(id)+"了");return;}
+      craftGrid[empty]=id;renderCrafting();
+    });
+    mats.appendChild(d);
+  }
+  $("recipeList").innerHTML="配方："+RECIPES.map(r=>r.label).join("；")+"。工作台 3×3 合成即將開放。";
+}
+$("craftResult").addEventListener("click",()=>{
+  const res=craftResult();if(!res)return;
+  if(player.mode==="survival"){
+    for(const[k,n]of Object.entries(res.in)){
+      if(countOf(+k)<n){toast("材料不足："+nameOf(+k));return;}
+    }
+    for(const[k,n]of Object.entries(res.in))consume(+k,n);
+  }
+  craftGrid=[0,0,0,0];
+  give(res.out,res.n);
+  beep(880,0.09,"square",0.05);
+  toast("合成 "+nameOf(res.out)+" ×"+res.n);
+  renderInventory();scheduleSave();
+});
+$("btnCraftAll").addEventListener("click",()=>{
+  const res=craftResult();if(!res){toast("先把材料放進合成格");return;}
+  let times=0;
+  if(player.mode==="creative")times=16;
+  else{
+    times=Infinity;
+    for(const[k,n]of Object.entries(res.in))times=Math.min(times,Math.floor(countOf(+k)/n));
+    times=Math.min(times,64);
+  }
+  if(!times){toast("材料不足");return;}
+  if(player.mode==="survival")
+    for(const[k,n]of Object.entries(res.in))consume(+k,n*times);
+  craftGrid=[0,0,0,0];
+  give(res.out,res.n*times);
+  beep(880,0.09,"square",0.05);
+  toast("合成 "+nameOf(res.out)+" ×"+(res.n*times));
+  renderInventory();scheduleSave();
+});
+
+// ---------- input ----------
+const keys={};
+let playing=false,pointerLocked=false;
+const isTouch=matchMedia("(pointer:coarse)").matches||"ontouchstart" in window;
+addEventListener("keydown",e=>{
+  keys[e.code]=true;
+  if(!playing)return;
+  if(e.code.startsWith("Digit")){
+    const n=+e.code.slice(5);if(n>=1&&n<=9)selectSlot(n-1);
+  }
+  if(e.code==="KeyF")toggleFly();
+  if(e.code==="KeyE")openInventory();
+  if(e.code==="Space")e.preventDefault();
+});
+addEventListener("keyup",e=>keys[e.code]=false);
+function toggleFly(){
+  player.fly=!player.fly;player.vel[1]=0;
+  toast(player.fly?"飛行開啟":"飛行關閉");renderMode();
+}
+document.addEventListener("pointerlockchange",()=>{
+  pointerLocked=document.pointerLockElement===canvas;
+});
+canvas.addEventListener("click",()=>{
+  if(playing&&!isTouch&&!pointerLocked)canvas.requestPointerLock();
+});
+addEventListener("mousemove",e=>{
+  if(!playing||!pointerLocked)return;
+  player.yaw-=e.movementX*0.0024;
+  player.pitch-=e.movementY*0.0024;
+  player.pitch=Math.max(-1.55,Math.min(1.55,player.pitch));
+});
+let mouseAction=null,actionTimer=0;
+canvas.addEventListener("mousedown",e=>{
+  if(!playing||isTouch)return;
+  if(!pointerLocked){canvas.requestPointerLock();return;}
+  if(e.button===0){breakBlock();mouseAction="break";}
+  if(e.button===2){placeBlock();mouseAction="place";}
+  actionTimer=0.24;
+});
+addEventListener("mouseup",()=>mouseAction=null);
+addEventListener("contextmenu",e=>e.preventDefault());
+addEventListener("wheel",e=>{
+  if(!playing)return;
+  selectSlot((selSlot+(e.deltaY>0?1:8))%9);
+},{passive:true});
+
+// touch: look drag + joystick + buttons
+const joyVec=[0,0];
+let lookTouch=null,joyTouch=null;
+canvas.addEventListener("touchstart",e=>{
+  if(!playing)return;
+  for(const t of e.changedTouches)
+    if(lookTouch===null)lookTouch={id:t.identifier,x:t.clientX,y:t.clientY};
+  e.preventDefault();
+},{passive:false});
+canvas.addEventListener("touchmove",e=>{
+  if(!playing)return;
+  for(const t of e.changedTouches){
+    if(lookTouch&&t.identifier===lookTouch.id){
+      player.yaw-=(t.clientX-lookTouch.x)*0.005;
+      player.pitch-=(t.clientY-lookTouch.y)*0.005;
+      player.pitch=Math.max(-1.55,Math.min(1.55,player.pitch));
+      lookTouch.x=t.clientX;lookTouch.y=t.clientY;
+    }
+  }
+  e.preventDefault();
+},{passive:false});
+const endTouch=e=>{
+  for(const t of e.changedTouches)
+    if(lookTouch&&t.identifier===lookTouch.id)lookTouch=null;
+};
+canvas.addEventListener("touchend",endTouch);
+canvas.addEventListener("touchcancel",endTouch);
+const joy=$("joy"),joyKnob=$("joyKnob");
+function joyMove(t){
+  const r=joy.getBoundingClientRect();
+  let dx=(t.clientX-(r.left+r.width/2))/(r.width/2);
+  let dy=(t.clientY-(r.top+r.height/2))/(r.height/2);
+  const len=Math.hypot(dx,dy);
+  if(len>1){dx/=len;dy/=len;}
+  joyVec[0]=dx;joyVec[1]=dy;
+  joyKnob.style.transform=`translate(calc(-50% + ${dx*36}px),calc(-50% + ${dy*36}px))`;
+}
+joy.addEventListener("touchstart",e=>{joyTouch=e.changedTouches[0].identifier;joyMove(e.changedTouches[0]);e.preventDefault();},{passive:false});
+joy.addEventListener("touchmove",e=>{
+  for(const t of e.changedTouches)if(t.identifier===joyTouch)joyMove(t);
+  e.preventDefault();
+},{passive:false});
+const joyEnd=e=>{
+  for(const t of e.changedTouches)if(t.identifier===joyTouch){
+    joyTouch=null;joyVec[0]=joyVec[1]=0;
+    joyKnob.style.transform="translate(-50%,-50%)";
+  }
+};
+joy.addEventListener("touchend",joyEnd);
+joy.addEventListener("touchcancel",joyEnd);
+let touchAction=null;
+function bindHold(id,down,up){
+  const el=$(id);
+  el.addEventListener("touchstart",e=>{e.preventDefault();down();},{passive:false});
+  el.addEventListener("touchend",e=>{e.preventDefault();if(up)up();},{passive:false});
+}
+bindHold("btnJump",()=>keys.Space=true,()=>keys.Space=false);
+bindHold("btnBreak",()=>{breakBlock();touchAction="break";actionTimer=0.24;},()=>touchAction=null);
+bindHold("btnPlace",()=>{placeBlock();touchAction="place";actionTimer=0.24;},()=>touchAction=null);
+bindHold("btnFly",()=>toggleFly());
+bindHold("btnDown",()=>keys.ShiftLeft=true,()=>keys.ShiftLeft=false);
+
+function openInventory(){
+  renderInventory();
+  $("invOverlay").classList.remove("hidden");
+  if(document.pointerLockElement)document.exitPointerLock();
+}
+$("btnInv").addEventListener("click",openInventory);
+$("btnInvClose").addEventListener("click",()=>$("invOverlay").classList.add("hidden"));
+$("btnMode").addEventListener("click",toggleMode);
+$("btnMode2").addEventListener("click",toggleMode);
+$("btnMenu").addEventListener("click",()=>{
+  saveGame();playing=false;
+  $("menu").classList.remove("hidden");
+  if(document.pointerLockElement)document.exitPointerLock();
+});
+$("btnPlay").addEventListener("click",startGame);
+let newWorldArm=false,newWorldTimer=null;
+$("btnNew").addEventListener("click",()=>{
+  if(!newWorldArm){
+    newWorldArm=true;
+    $("btnNew").textContent="確定覆蓋存檔？再按一次";
+    clearTimeout(newWorldTimer);
+    newWorldTimer=setTimeout(()=>{newWorldArm=false;$("btnNew").textContent="新世界";},3500);
+    return;
+  }
+  newWorldArm=false;$("btnNew").textContent="新世界";
+  localStorage.removeItem(SAVE_KEY);
+  generateWorld((Math.random()*1e9)|0);
+  inventory={};coal=0;coalCollected=0;leavesSinceApple=0;drops=[];craftGrid=[0,0,0,0];fuses.clear();blackholes.length=0;particles=[];
+  resetPlayer();meshDirty=true;renderMode();saveGame();
+  toast("新世界已建立");
+  startGame();
+});
+function startGame(){
+  try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement){const r=el.requestFullscreen();if(r&&r.catch)r.catch(()=>{});}}catch(e){}
+  $("menu").classList.add("hidden");
+  for(const id of["cross","hud","topbtns","hotbar"])$(id).classList.remove("hidden");
+  if(isTouch)$("touchUI").classList.remove("hidden");
+  playing=true;renderMode();
+  if(!isTouch)canvas.requestPointerLock();
+  if(!localStorage.getItem("solocraft-tutorial-seen")){
+    localStorage.setItem("solocraft-tutorial-seen","1");
+    const steps=isTouch
+      ?["左邊搖桿移動，拖曳畫面轉視角","對準方塊按「挖」挖掘","按「放」放置方塊，點快捷欄切換","試試炸彈：放下後快跑開！","世界會自動存檔"]
+      :["WASD 移動，滑鼠轉視角，空白跳躍","左鍵挖掘，右鍵放置","1–9 或滾輪切換快捷欄，E 開方塊選單","試試炸彈：放下後快跑開！","世界會自動存檔，F 可飛行"];
+    steps.forEach((msg,i)=>setTimeout(()=>{if(playing)toast(msg);},600+i*4200));
+  }
+}
+
+// ---------- main loop ----------
+function resize(){
+  const dpr=Math.min(devicePixelRatio||1,2);
+  canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;
+  gl.viewport(0,0,canvas.width,canvas.height);
+}
+addEventListener("resize",resize);resize();
+
+let dayT=0.32; // 0..1, slow cycle
+function skyColors(){
+  const sun=Math.sin(dayT*Math.PI*2-Math.PI/2)*0.5+0.5; // 0 night 1 noon-ish
+  const day=[0.53,0.81,0.92],dusk=[0.98,0.62,0.38],night=[0.05,0.08,0.16];
+  let c;
+  if(sun>0.55)c=day;
+  else if(sun>0.25){const k=(sun-0.25)/0.3;c=dusk.map((v,i)=>v*(1-k)+day[i]*k);}
+  else{const k=sun/0.25;c=night.map((v,i)=>v*(1-k)+dusk[i]*k);}
+  return{sky:c,light:0.32+0.68*Math.min(1,sun*1.6)};
+}
+function drawBuffer(buf,count,mvp,sky,light){
+  if(!buf||!count)return;
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  const stride=10*4;
+  gl.enableVertexAttribArray(aP);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,stride,0);
+  gl.enableVertexAttribArray(aUv);gl.vertexAttribPointer(aUv,2,gl.FLOAT,false,stride,12);
+  gl.enableVertexAttribArray(aSh);gl.vertexAttribPointer(aSh,1,gl.FLOAT,false,stride,20);
+  gl.enableVertexAttribArray(aAl);gl.vertexAttribPointer(aAl,1,gl.FLOAT,false,stride,24);
+  gl.enableVertexAttribArray(aCol);gl.vertexAttribPointer(aCol,3,gl.FLOAT,false,stride,28);
+  gl.uniformMatrix4fv(uMvp,false,mvp);
+  gl.uniform3fv(uFog,sky);
+  gl.uniform1f(uDay,light);
+  gl.drawArrays(gl.TRIANGLES,0,count);
+}
+// selection outline + particles share a dynamic buffer
+const dynBuf=gl.createBuffer();
+function drawDynamic(verts,mvp,sky,light,mode){
+  if(!verts.length)return;
+  gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.DYNAMIC_DRAW);
+  const stride=10*4;
+  gl.enableVertexAttribArray(aP);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,stride,0);
+  gl.enableVertexAttribArray(aUv);gl.vertexAttribPointer(aUv,2,gl.FLOAT,false,stride,12);
+  gl.enableVertexAttribArray(aSh);gl.vertexAttribPointer(aSh,1,gl.FLOAT,false,stride,20);
+  gl.enableVertexAttribArray(aAl);gl.vertexAttribPointer(aAl,1,gl.FLOAT,false,stride,24);
+  gl.enableVertexAttribArray(aCol);gl.vertexAttribPointer(aCol,3,gl.FLOAT,false,stride,28);
+  gl.uniformMatrix4fv(uMvp,false,mvp);
+  gl.uniform3fv(uFog,sky);gl.uniform1f(uDay,1);
+  gl.drawArrays(mode,0,verts.length/10);
+}
+function outlineVerts(hit){
+  const uv=tileUV["錯誤紋理"]||[0,0,0.01,0.01];
+  const{x,y,z}=hit,e=0.002;
+  const c=[[x-e,y-e,z-e],[x+1+e,y-e,z-e],[x+1+e,y-e,z+1+e],[x-e,y-e,z+1+e],
+           [x-e,y+1+e,z-e],[x+1+e,y+1+e,z-e],[x+1+e,y+1+e,z+1+e],[x-e,y+1+e,z+1+e]];
+  const edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+  const v=[];
+  for(const[a,b]of edges){v.push(...c[a],uv[0],uv[1],2.2,1,1,1,1,...c[b],uv[0],uv[1],2.2,1,1,1,1);}
+  return v;
+}
+function particleVerts(){
+  // camera-facing quads approximated with view right/up
+  const cy=Math.cos(player.yaw),sy=Math.sin(player.yaw);
+  const right=[cy,0,-sy];
+  const puv=tileUV["雪"]||[0,0,0.01,0.01];
+  const pu=(puv[0]+puv[2])/2,pv=(puv[1]+puv[3])/2;
+  const v=[];
+  for(const p of particles){
+    const s=p.size*0.012;
+    const fade=1-p.t/p.life;
+    const corners=[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
+    for(const[dx,dy]of corners){
+      v.push(p.p[0]+right[0]*dx*s,p.p[1]+dy*s,p.p[2]+right[2]*dx*s,
+        pu,pv,1,fade,p.color[0],p.color[1],p.color[2]);
+    }
+  }
+  return v;
+}
+
+function dropVerts(now){
+  const cy=Math.cos(player.yaw),sy=Math.sin(player.yaw);
+  const right=[cy,0,-sy];
+  const v=[];
+  for(const d of drops){
+    const info=BLOCK_INFO[d.id]||ITEM_INFO[d.id];
+    const texName=info?(info.side||info.tex):"錯誤紋理";
+    const uv=tileUV[texName]||tileUV["錯誤紋理"];
+    const bob=Math.sin(now/280+d.p[0])*0.06;
+    const s2=0.21;
+    const corners=[[-1,-1,0,1],[1,-1,1,1],[1,1,1,0],[-1,-1,0,1],[1,1,1,0],[-1,1,0,0]];
+    for(const[dx,dy,uu,vv]of corners){
+      v.push(d.p[0]+right[0]*dx*s2,d.p[1]+bob+dy*s2,d.p[2]+right[2]*dx*s2,
+        uv[0]+(uv[2]-uv[0])*uu,uv[1]+(uv[3]-uv[1])*vv,1.05,1,1,1,1);
+    }
+  }
+  return v;
+}
+let lastT=performance.now(),fallStart=null,hudTimer=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
+  if(meshDirty)rebuildMesh();
+  dayT=(dayT+dt/420)%1;
+  let{sky,light}=skyColors();
+  { // torch glow near player
+    const px=Math.floor(player.pos[0]),py=Math.floor(player.pos[1]),pz=Math.floor(player.pos[2]);
+    outer:
+    for(let y=py-3;y<=py+3;y++)for(let z=pz-5;z<=pz+5;z++)for(let x=px-5;x<=px+5;x++)
+      if(getB(x,y,z)===B.TORCH){light=Math.max(light,0.82);break outer;}
+  }
+
+  if(playing){
+    // movement input
+    let fwd=0,str=0;
+    if(keys.KeyW)fwd+=1;if(keys.KeyS)fwd-=1;
+    if(keys.KeyD)str+=1;if(keys.KeyA)str-=1;
+    fwd+=-joyVec[1];str+=joyVec[0];
+    const len=Math.hypot(fwd,str);
+    if(len>1){fwd/=len;str/=len;}
+    const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+    // forward on ground plane = (-sy,-cy), right=(cy,-sy)
+    const wishX=(-sy)*fwd+cy*str, wishZ=(-cy)*fwd+(-sy)*str;
+    const swimming=inWater()&&!player.fly;
+    const speed=player.fly?11:(keys.ShiftLeft||keys.ShiftRight)?7.4:4.6;
+    const accel=player.onGround||player.fly?14:3.2;
+    player.vel[0]+=(wishX*speed*(swimming?0.55:1)-player.vel[0])*Math.min(1,accel*dt);
+    player.vel[2]+=(wishZ*speed*(swimming?0.55:1)-player.vel[2])*Math.min(1,accel*dt);
+    if(player.fly){
+      const up=(keys.Space?1:0)-((keys.ShiftLeft||keys.ShiftRight)?1:0);
+      player.vel[1]+=(up*8-player.vel[1])*Math.min(1,10*dt);
+    }else if(swimming){
+      player.vel[1]+=((keys.Space?3.4:-1.6)-player.vel[1])*Math.min(1,6*dt);
+    }else{
+      player.vel[1]-=27*dt;
+      if(player.vel[1]<-42)player.vel[1]=-42;
+      if(keys.Space&&player.onGround){player.vel[1]=8.8;player.onGround=false;}
+    }
+    const prevVy=player.vel[1],wasGround=player.onGround;
+    if(!wasGround&&prevVy<-6&&fallStart===null)fallStart=player.pos[1];
+    player.onGround=false;
+    moveAxis(0,player.vel[0]*dt);
+    moveAxis(2,player.vel[2]*dt);
+    moveAxis(1,player.vel[1]*dt);
+    if(player.onGround&&!wasGround){
+      if(player.mode==="survival"&&fallStart!==null){
+        const fell=fallStart-player.pos[1];
+        if(fell>6)damage(Math.floor((fell-5)*1.4));
+      }
+      fallStart=null;
+    }
+    if(player.pos[1]<-8){toast("掉出世界了，回到出生點");resetPlayer();}
+    // hold-to-repeat actions
+    const act=mouseAction||touchAction;
+    updateBreaking(dt,act==="break");
+    if(act==="place"){
+      actionTimer-=dt;
+      if(actionTimer<=0){placeBlock();actionTimer=0.24;}
+    }
+    if(act==="break"&&player.mode==="creative"){
+      actionTimer-=dt;
+      if(actionTimer<=0){breakBlock();actionTimer=0.24;}
+    }
+    updateFuses(dt);
+    updateDrops(dt);
+    hudTimer-=dt;
+    if(hudTimer<=0){
+      hudTimer=0.2;
+      const p=player.pos;
+      $("pos").textContent=`座標 ${p[0].toFixed(0)}, ${p[1].toFixed(0)}, ${p[2].toFixed(0)}`;
+      renderMode();
+    }
+  }
+  // particles
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];p.t+=dt;
+    if(p.t>=p.life){particles.splice(i,1);continue;}
+    p.v[1]-=p.grav*dt;
+    p.p[0]+=p.v[0]*dt;p.p[1]+=p.v[1]*dt;p.p[2]+=p.v[2]*dt;
+  }
+  shake=Math.max(0,shake-dt*1.8);
+
+  // render
+  gl.clearColor(sky[0],sky[1],sky[2],1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  const eye=[player.pos[0],player.pos[1]+EYE,player.pos[2]];
+  if(shake>0){
+    eye[0]+=(Math.random()-0.5)*shake*0.25;
+    eye[1]+=(Math.random()-0.5)*shake*0.25;
+  }
+  const proj=perspective(1.25,canvas.width/canvas.height,0.08,220);
+  const mvp=mulMat(proj,viewMatrix(eye,player.yaw,player.pitch));
+  gl.disable(gl.BLEND);
+  drawBuffer(meshBuf,meshCount,mvp,sky,light);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  // clouds drift
+  const cloudMvp=mulMat(proj,viewMatrix([eye[0]-(now/9000)%28,eye[1],eye[2]],player.yaw,player.pitch));
+  drawBuffer(cloudBuf,cloudCount,cloudMvp,sky,Math.max(0.5,light));
+  drawBuffer(transBuf,transCount,mvp,sky,light);
+  gl.depthMask(true);
+  if(particles.length)drawDynamic(particleVerts(),mvp,sky,light,gl.TRIANGLES);
+  if(drops.length)drawDynamic(dropVerts(now),mvp,sky,light,gl.TRIANGLES);
+  gl.disable(gl.BLEND);
+  if(playing){
+    const hit=raycast(7);
+    if(hit)drawDynamic(outlineVerts(hit),mvp,sky,light,gl.LINES);
+  }
+}
+
+// ---------- boot ----------
+if(!loadGame()){
+  generateWorld(seed);
+  resetPlayer();
+}
+renderHotbar();renderHearts();renderMode();
+requestAnimationFrame(frame);
+addEventListener("beforeunload",saveGame);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)saveGame();});
+</script>
+</body>
+</html>
