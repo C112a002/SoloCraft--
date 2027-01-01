@@ -887,7 +887,7 @@ function saveGame(){
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
       seed,edits:Object.fromEntries(edits),pos:player.pos,yaw:player.yaw,pitch:player.pitch,
-      formatVersion:4,savedAt:Date.now(),
+      formatVersion:4,terrainGenVersion:1,savedAt:Date.now(),
       mode:player.mode,inventory,coal,coalCollected,leavesSinceApple,hotbar,health:player.health,
     }));
   }catch(e){}

@@ -39,3 +39,7 @@
 - formatVersion 3：fluid 流體層（0 無、1–8 水位）、worldSize、savedAt；v2 存檔自動遷移（水格推導水位 8）。
 - BLOCK_REGISTRY 已寫入遊戲（solid／mineable／drop／needsTool／fluid／light），供之後前後端共用。
 - 之後多人：completeBreak／placeBlock／explode 拆純核心輸出 {blockChanges, inventoryChanges, effects}；合成只送 recipeId、掉落伺服器生成與領取判定、挖掘時間伺服器計算。
+
+## v0.3 無限地形（2027-01-01）
+- 16×16 區塊、確定性雜訊、7×7 載入、存檔 v4 seed+edits（舊存檔遷移）、terrainGenVersion:1 釘版。
+- 原初之人提醒多人定版三點：terrainGenVersion、edits 序號與壓縮（伺服器權威序號）、區塊興趣管理（7×7 預設）。
