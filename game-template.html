@@ -129,7 +129,7 @@
       <b>E</b><span>方塊選單與合成</span>
       <b>手機</b><span>左搖桿移動、拖曳轉視角，右邊按鈕跳／挖／放／蹲；創造模式連按兩下「跳」切換飛行，飛行時跳躍上升、蹲下下降</span>
       <b>炸彈</b><span>放下後自動引燃，倒數結束爆炸，快跑開；基底岩炸不掉</span>
-      <b>Shift / 蹲</b><span>飛行下降；地面蹲下潛行</span>
+      <b>Shift / 蹲</b><span>飛行下降；地面蹲下潛行（不會走出邊緣掉落）</span>
     </div>
     <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.3 無限地形，多人模式開發中</p>
   </div>
@@ -536,7 +536,12 @@ function collides(pos){
 }
 function moveAxis(axis,amount){
   if(amount===0)return;
+  const before=player.pos[axis];
   player.pos[axis]+=amount;
+  if(axis!==1&&keys.Crouch&&player.onGround&&!player.fly){
+    const below=getB(Math.floor(player.pos[0]),Math.floor(player.pos[1]-0.5),Math.floor(player.pos[2]));
+    if(!isSolid(below))player.pos[axis]=before; // sneak: don't walk off edges
+  }
   if(collides(player.pos)){
     if(axis===1){
       if(amount<0){player.pos[1]=Math.floor(player.pos[1])+1;player.onGround=true;}
@@ -940,7 +945,7 @@ function renderHotbar(){
     d.className="slot"+(i===selSlot?" sel":"");
     const cnt=player.mode==="survival"?countOf(id):"∞";
     d.innerHTML=(player.mode==="survival"&&cnt<=0)
-      ?`<span class="key">${i+1}</span>`
+      ?`<span class="key">${i+1}</span><span class="cnt" style="opacity:.45">${i===selSlot?"空":""}</span>`
       :`<img src="${iconFor(id)}" alt=""><span class="key">${i+1}</span><span class="cnt">${cnt}</span>`;
     d.title=nameOf(id);
     d.addEventListener("pointerdown",e=>{e.stopPropagation();selectSlot(i);});
@@ -1079,7 +1084,7 @@ addEventListener("keydown",e=>{
 addEventListener("keyup",e=>keys[e.code]=false);
 function toggleFly(){
   player.fly=!player.fly;player.vel[1]=0;
-  toast(player.fly?"飛行開啟":"飛行關閉");renderMode();
+  toast(player.fly?"飛行開啟":"飛行關閉");beep(player.fly?660:440,0.12,"square",0.05);renderMode();
 }
 document.addEventListener("pointerlockchange",()=>{
   pointerLocked=document.pointerLockElement===canvas;
@@ -1270,14 +1275,14 @@ function drawDynamic(verts,mvp,sky,light,mode){
   gl.uniform3fv(uFog,sky);gl.uniform1f(uDay,1);
   gl.drawArrays(mode,0,verts.length/10);
 }
-function outlineVerts(hit){
+function outlineVerts(hit,pad=0.002,col=[1,1,1]){
   const uv=tileUV["雪"]||[0,0,0.01,0.01]; // white tile center -> white outline
   const{x,y,z}=hit,e=0.002;
   const c=[[x-e,y-e,z-e],[x+1+e,y-e,z-e],[x+1+e,y-e,z+1+e],[x-e,y-e,z+1+e],
            [x-e,y+1+e,z-e],[x+1+e,y+1+e,z-e],[x+1+e,y+1+e,z+1+e],[x-e,y+1+e,z+1+e]];
   const edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
   const v=[];const cu=(uv[0]+uv[2])/2,cv=(uv[1]+uv[3])/2;
-  for(const[a,b]of edges){v.push(...c[a],cu,cv,1.6,1,1,1,1,...c[b],cu,cv,1.6,1,1,1,1);}
+  for(const[a,b]of edges){v.push(...c[a],cu,cv,1.6,1,...col,...c[b],cu,cv,1.6,1,...col);}
   return v;
 }
 function particleVerts(){
@@ -1388,7 +1393,11 @@ function frame(now){
     if(hudTimer<=0){
       hudTimer=0.2;
       const p=player.pos;
-      $("pos").textContent=`座標 ${p[0].toFixed(0)}, ${p[1].toFixed(0)}, ${p[2].toFixed(0)}`;
+      const sd=Math.hypot(32.5-p[0],32.5-p[2]);
+      const dirs=["北","東北","東","東南","南","西南","西","西北"];
+      const ang=Math.atan2(32.5-p[0],-(32.5-p[2]));
+      const dirName=sd<3?"出生點":("出生點 "+dirs[Math.round(((ang*180/Math.PI)+360)%360/45)%8]+" "+sd.toFixed(0)+" 格");
+      $("pos").textContent=`座標 ${p[0].toFixed(0)}, ${p[1].toFixed(0)}, ${p[2].toFixed(0)} · ${dirName}`;
       renderMode();
     }
   }
