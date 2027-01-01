@@ -68,6 +68,7 @@
   #craftResult img{width:44px;height:44px;image-rendering:pixelated}
   #craftResult.empty{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#bcd8bc}
   #recipeList{font-size:13px;color:#dfeee0;line-height:1.7}
+  #goalLine{color:#ffe9a8;font-weight:700}
   .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0;font-weight:700}
   .setrow select,.setrow input[type=range]{flex:1;max-width:210px}
   .setrow input[type=checkbox]{width:22px;height:22px}
@@ -95,6 +96,7 @@
   <div id="hearts"></div>
   <div id="pos"></div>
   <div id="modeLine"></div>
+  <div id="goalLine"></div>
 </div>
 <div class="overlay hidden" id="settingsOverlay">
   <div class="panel" style="max-width:420px">
@@ -109,6 +111,8 @@
       <input type="range" id="setFov" min="60" max="100" step="1">
     </label>
     <label class="setrow">音效 <input type="checkbox" id="setSound"></label>
+    <label class="setrow">目標提示 <input type="checkbox" id="setHints"></label>
+    <button class="bigbtn" id="btnSettingsReset" style="background:#5a6b7a">恢復預設</button>
     <button class="bigbtn" id="btnSettingsClose">完成</button>
   </div>
 </div>
@@ -160,6 +164,8 @@
     <h1 style="font-size:24px">方塊選單</h1>
     <p>點選方塊或物品放進目前的快捷欄格子。生存模式挖掘會掉落物品，走過去拾取。</p>
     <div id="invGrid"></div>
+    <details style="margin-top:12px;text-align:left"><summary style="cursor:pointer;font-weight:700">配方圖鑑（自己查）</summary>
+    <p style="line-height:1.9;margin:8px 0 0">原木 → 木板×4<br>木板×2 → 木棍×4<br>木板×2＋木棍×2 → 木鎬<br>石頭×2＋木棍×2 → 石鎬<br>煤炭＋木棍 → 火把×4<br>木板×4 → 工作台<br>煤炭×2＋碎石×2 → 炸彈</p></details>
     <h1 style="font-size:20px;margin-top:18px">2×2 合成</h1>
     <p style="font-size:13px">點下方材料放進合成格，點結果完成合成。原木→木板→木棍→木鎬，一路挖到煤炭做火把。</p>
     <div id="craftWrap">
@@ -246,7 +252,7 @@ function texFor(id,dir){const i=BLOCK_INFO[id];if(!i)return "錯誤紋理";if(di
 
 // ---------- settings ----------
 let VIEW_R=3;
-const settings=Object.assign({quality:"medium",sensitivity:1,fov:75,sound:true},
+const settings=Object.assign({quality:"medium",sensitivity:1,fov:75,sound:true,hints:false},
   JSON.parse(localStorage.getItem("solocraft-settings")||"{}"));
 function applySettings(){
   VIEW_R=settings.quality==="low"?2:settings.quality==="high"?4:3;
@@ -683,7 +689,17 @@ function consume(id,n){
   if(id===ITEM.COAL)coal-=n;else inventory[id]-=n;
   renderHotbar();return true;
 }
-function renderGoal(){}
+function renderGoal(){
+  const el=$("goalLine");if(!el)return;
+  if(!settings.hints||player.mode!=="survival"){el.textContent="";return;}
+  const hasPick=countOf(ITEM.WOOD_PICK)>0||countOf(ITEM.STONE_PICK)>0;
+  el.textContent=
+    coalCollected>=10?"目標達成：收集 10 煤炭 ✓":
+    coalCollected>=3?`目標：累計收集煤炭 ${coalCollected}/10`:
+    hasPick?`目標：用鎬挖煤礦石，累計收集煤炭 ${coalCollected}/3`:
+    (countOf(B.PLANKS)>0||countOf(ITEM.STICK)>0)?"目標：合成一把木鎬":
+    countOf(B.LOG)>0?"目標：把原木合成木板":"目標：挖 1 根原木";
+}
 // dropped items in the world
 let drops=[];
 function spawnDrop(id,x,y,z){
@@ -1494,6 +1510,7 @@ function syncSettingsUI(){
   $("setFov").value=settings.fov;
   $("fovVal").textContent=settings.fov;
   $("setSound").checked=settings.sound;
+  $("setHints").checked=settings.hints;
 }
 function openSettings(){syncSettingsUI();$("settingsOverlay").classList.remove("hidden");
   if(document.pointerLockElement)document.exitPointerLock();}
@@ -1504,6 +1521,11 @@ $("setQuality").addEventListener("change",e=>{settings.quality=e.target.value;ap
 $("setSens").addEventListener("input",e=>{settings.sensitivity=+e.target.value;applySettings();syncSettingsUI();});
 $("setFov").addEventListener("input",e=>{settings.fov=+e.target.value;applySettings();syncSettingsUI();});
 $("setSound").addEventListener("change",e=>{settings.sound=e.target.checked;applySettings();});
+$("setHints").addEventListener("change",e=>{settings.hints=e.target.checked;applySettings();renderGoal();});
+$("btnSettingsReset").addEventListener("click",()=>{
+  Object.assign(settings,{quality:"medium",sensitivity:1,fov:75,sound:true,hints:false});
+  applySettings();syncSettingsUI();renderGoal();
+});
 
 // ---------- Three.js sky & clouds ----------
 let threeSky=null;
@@ -1522,7 +1544,7 @@ function initThreeSky(){
         "void main(){float h=normalize(vP).y;float k=pow(max(h,0.0),0.55);"+
         "gl_FragColor=vec4(mix(horizon,top,k),1.0);}"});
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,14),domeMat));
-    const sun=new THREE.Mesh(new THREE.SphereGeometry(16,16,12),
+    const sun=new THREE.Mesh(new THREE.BoxGeometry(34,34,4),
       new THREE.MeshBasicMaterial({color:0xfff2b0,fog:false}));
     scene.add(sun);
     const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.82,fog:false});
