@@ -69,12 +69,12 @@ const tests = `
   const assert = (name, cond) => { out.push((cond ? 'PASS ' : 'FAIL ') + name); if (!cond) process.exitCode = 1; };
   await new Promise(r => setTimeout(r, 30));
   assert('atlas ready', atlasReady === true);
-  assert('mesh built', meshCount > 1000);
+  rebuildMesh(); assert('mesh built', [...chunks.values()].reduce((a,c)=>a+c.meshCount,0) > 1000);
   const counts = {};
-  for (const id of world) counts[id] = (counts[id]||0)+1;
+  for (const c of chunks.values()) for (const id of c.data) counts[id] = (counts[id]||0)+1;
   assert('terrain has grass', counts[B.GRASS] > 100);
   assert('terrain has stone', counts[B.STONE] > 1000);
-  assert('terrain has bedrock floor', counts[B.BEDROCK] >= W*D);
+  assert('terrain has bedrock floor', counts[B.BEDROCK] >= 49*CH*CH);
   assert('terrain has water or sand', (counts[B.WATER]||0) + (counts[B.SAND]||0) > 0);
   assert('trees exist', (counts[B.LOG]||0) > 0 && (counts[B.LEAVES]||0) > 0);
   // stand on surface, look down, break + place
@@ -92,13 +92,13 @@ const tests = `
   const bx = 32, bz = 32, by = surfaceY(bx, bz) + 1;
   setB(bx, by, bz, B.BOMB);
   fuses.set(bx+','+by+','+bz, {t: 0.01, id: B.BOMB, x: bx, y: by, z: bz, beepT: 9});
-  const bedrockBefore = [...world].filter(id => id === B.BEDROCK).length;
+  const bedrockBefore = countBlocks(B.BEDROCK);
   updateFuses(0.05);
   assert('bomb exploded and removed', getB(bx, by, bz) === 0);
-  const bedrockAfter = [...world].filter(id => id === B.BEDROCK).length;
+  const bedrockAfter = countBlocks(B.BEDROCK);
   assert('explosion spares bedrock', bedrockAfter === bedrockBefore);
   // nuke bigger than bomb (fresh world each)
-  const countSolid = () => [...world].filter(id => isSolid(id)).length;
+  const countSolid = () => { let n=0; for (const c of chunks.values()) for (const id of c.data) if (isSolid(id)) n++; return n; };
   generateWorld(12345); resetPlayer();
   let s0 = countSolid();
   explode(32.5, surfaceY(32,32)+0.5, 32.5, B.BOMB);
@@ -172,6 +172,18 @@ const tests = `
   assert('eat apple heals and consumes', player.health === 15 && countOf(ITEM.APPLE) === 0);
   coalCollected = 0; give(ITEM.COAL, 3);
   assert('coal goal counter', coalCollected === 3 && coal === 3);
+  // --- v0.3 infinite terrain ---
+  generateWorld(777); resetPlayer();
+  ensureChunks(500, -420);
+  assert('far chunk terrain exists', surfaceY(500,-420) > 0 && getB(500,0,-420) === B.BEDROCK);
+  const farH = terrainH(500,-420);
+  generateWorld(777);
+  assert('terrain deterministic', terrainH(500,-420) === farH);
+  setB(500, 30, -420, B.BRICK);
+  saveGame(); generateWorld(1);
+  assert('v4 edits save/load far block', loadGame() && getB(500,30,-420) === B.BRICK);
+  const ov = outlineVerts({x:0,y:10,z:0});
+  assert('selection outline white tile', ov.length > 0 && ov[5] === 1.6);
   console.log(out.join('\\n'));
 })().catch(e => { console.error('TEST ERROR', e); process.exitCode = 1; });
 `;
