@@ -43,3 +43,7 @@
 ## v0.3 無限地形（2027-01-01）
 - 16×16 區塊、確定性雜訊、7×7 載入、存檔 v4 seed+edits（舊存檔遷移）、terrainGenVersion:1 釘版。
 - 原初之人提醒多人定版三點：terrainGenVersion、edits 序號與壓縮（伺服器權威序號）、區塊興趣管理（7×7 預設）。
+
+## v0.4（2027-01-01）
+- 3D 掉落物、移除提示、Three.js 天空雲（CDN+fallback）、水中爬岸、設定（畫質/靈敏度/FOV/音效）、搖桿右移 25px、單點放置/長按挖掘攻擊吃食物。
+- 原初之人：多人興趣管理與畫質連動——client 送 requestedViewDistance(2/3/4)，server 依房間上限核准；興趣半徑即資訊邊界（半徑外位置/edits 不送）。
