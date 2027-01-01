@@ -7,6 +7,7 @@
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#87ceeb;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  #sky{position:fixed;inset:0;width:100%;height:100%;display:block}
   #game{position:fixed;inset:0;width:100%;height:100%;display:block}
   .hidden{display:none!important}
   /* crosshair */
@@ -49,13 +50,11 @@
   .invItem img{width:44px;height:44px;image-rendering:pixelated}
   /* mobile controls */
   #touchUI{position:fixed;inset:0;z-index:6;pointer-events:none}
-  #joy{position:absolute;left:18px;bottom:86px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.4);pointer-events:auto}
+  #joy{position:absolute;left:43px;bottom:86px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.4);pointer-events:auto}
   #joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)}
   .abtn{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:800;font-size:15px;pointer-events:auto;display:flex;align-items:center;justify-content:center}
   .abtn:active{background:rgba(0,0,0,.65)}
   #btnJump{right:20px;bottom:150px}
-  #btnBreak{right:96px;bottom:96px}
-  #btnPlace{right:20px;bottom:76px}
   #btnCrouch{right:96px;bottom:172px;width:56px;height:56px;font-size:14px}
   #breakBar{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);width:120px;height:10px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.6);border-radius:6px;z-index:6;overflow:hidden}
   #breakFill{height:100%;width:0%;background:#ffd94d}
@@ -68,7 +67,9 @@
   #craftResult img{width:44px;height:44px;image-rendering:pixelated}
   #craftResult.empty{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#bcd8bc}
   #recipeList{font-size:13px;color:#dfeee0;line-height:1.7}
-  #goalLine{color:#ffe9a8;font-weight:700}
+  .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0;font-weight:700}
+  .setrow select,.setrow input[type=range]{flex:1;max-width:210px}
+  .setrow input[type=checkbox]{width:22px;height:22px}
 
   /* fullscreen main menu */
   #menu{padding:0;background:linear-gradient(180deg,rgba(10,24,16,.25),rgba(10,24,16,.55))}
@@ -85,6 +86,7 @@
 </style>
 </head>
 <body>
+<canvas id="sky"></canvas>
 <canvas id="game"></canvas>
 <div id="cross" class="hidden"></div>
 <div id="hud" class="hidden">
@@ -92,13 +94,29 @@
   <div id="hearts"></div>
   <div id="pos"></div>
   <div id="modeLine"></div>
-  <div id="goalLine"></div>
+</div>
+<div class="overlay hidden" id="settingsOverlay">
+  <div class="panel" style="max-width:420px">
+    <h2>設定</h2>
+    <label class="setrow">畫質
+      <select id="setQuality"><option value="low">低（流暢）</option><option value="medium">中</option><option value="high">高（遠視距）</option></select>
+    </label>
+    <label class="setrow">靈敏度 <span id="sensVal"></span>
+      <input type="range" id="setSens" min="0.3" max="2.5" step="0.1">
+    </label>
+    <label class="setrow">視野 FOV <span id="fovVal"></span>
+      <input type="range" id="setFov" min="60" max="100" step="1">
+    </label>
+    <label class="setrow">音效 <input type="checkbox" id="setSound"></label>
+    <button class="bigbtn" id="btnSettingsClose">完成</button>
+  </div>
 </div>
 <div id="toast"></div>
 <div id="breakBar" class="hidden"><div id="breakFill"></div></div>
 <div id="topbtns" class="hidden">
   <button class="tbtn" id="btnInv">方塊</button>
   <button class="tbtn" id="btnMode">創造</button>
+  <button class="tbtn" id="btnSettings">設定</button>
   <button class="tbtn" id="btnMenu">選單</button>
 </div>
 <div id="hotbar" class="hidden"></div>
@@ -106,8 +124,6 @@
 <div id="touchUI" class="hidden">
   <div id="joy"><div id="joyKnob"></div></div>
   <div class="abtn" id="btnJump">跳</div>
-  <div class="abtn" id="btnBreak">挖</div>
-  <div class="abtn" id="btnPlace">放</div>
   <div class="abtn" id="btnCrouch">蹲</div>
 </div>
 
@@ -117,23 +133,24 @@
     <p>網頁 3D 方塊世界：探索、挖掘、建造，還有炸彈、核彈、黑洞炸彈與虛空炸彈。世界會自動存在這台裝置的瀏覽器裡。</p>
     <button class="bigbtn" id="btnPlay">進入世界</button>
     <div class="rowbtns">
+      <button class="bigbtn" id="btnSettings2">設定</button>
       <button class="bigbtn" id="btnNew">新世界</button>
       <button class="bigbtn" id="btnMode2">模式：創造</button>
     </div>
     <div class="keys">
       <b>W A S D</b><span>移動（手機：左邊搖桿）</span>
       <b>滑鼠</b><span>轉視角（手機：拖曳畫面）</span>
-      <b>左鍵</b><span>挖掘方塊</span>
-      <b>右鍵</b><span>放置方塊</span>
+      <b>左鍵 / 長按畫面</b><span>挖掘、攻擊；拿食物長按吃下</span>
+      <b>右鍵 / 單點畫面</b><span>放置方塊</span>
       <b>空白</b><span>跳躍／游泳／飛行上升</span>
       <b>F / 連按兩下空白</b><span>飛行開關（創造模式）</span>
       <b>1–9 / 滾輪</b><span>切換快捷欄</span>
       <b>E</b><span>方塊選單與合成</span>
-      <b>手機</b><span>左搖桿移動、拖曳轉視角，右邊按鈕跳／挖／放／蹲；創造模式連按兩下「跳」切換飛行，飛行時跳躍上升、蹲下下降</span>
+      <b>手機</b><span>左搖桿移動、拖曳轉視角，右邊按鈕跳／蹲，單點畫面放置、長按挖掘；創造模式連按兩下「跳」切換飛行，飛行時跳躍上升、蹲下下降</span>
       <b>炸彈</b><span>放下後自動引燃，倒數結束爆炸，快跑開；基底岩炸不掉</span>
       <b>Shift / 蹲</b><span>飛行下降；地面蹲下潛行（不會走出邊緣掉落）</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.3 無限地形，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.4 設定與直覺觸控，多人模式開發中</p>
   </div>
 </div>
 
@@ -156,6 +173,7 @@
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 "use strict";
 const ASSETS = __ASSETS__;
@@ -225,9 +243,20 @@ function isSolid(id){return id!==0&&id!==B.WATER&&id!==B.TORCH;}
 function isOpaque(id){return id!==0&&id!==B.WATER&&id!==B.GLASS&&id!==B.TORCH;}
 function texFor(id,dir){const i=BLOCK_INFO[id];if(!i)return "錯誤紋理";if(dir===1)return i.top||i.tex;if(dir===-1)return i.bottom||i.tex;return i.side||i.tex;}
 
+// ---------- settings ----------
+let VIEW_R=3;
+const settings=Object.assign({quality:"medium",sensitivity:1,fov:75,sound:true},
+  JSON.parse(localStorage.getItem("solocraft-settings")||"{}"));
+function applySettings(){
+  VIEW_R=settings.quality==="low"?2:settings.quality==="high"?4:3;
+  localStorage.setItem("solocraft-settings",JSON.stringify(settings));
+  try{resize();}catch(e){}
+}
+applySettings();
+
 // ---------- world (infinite terrain, chunked) ----------
 const W=64,D=64,H=40,WATER_Y=11; // W/D: legacy spawn area size
-const CH=16,VIEW_R=3; // chunk size, render radius in chunks
+const CH=16; // chunk size, render radius in chunks
 let seed=(Math.random()*1e9)|0;
 const chunks=new Map(); // "cx,cz" -> {data,meshBuf,meshCount,transBuf,transCount,dirty}
 const edits=new Map();  // "x,y,z" -> id, player changes for save format v4
@@ -574,7 +603,7 @@ function burst(x,y,z,color,n,speed,life,grav){
 }
 const BLOCK_COLOR={1:[0,0.75,0.2],2:[0.61,0.35,0.24],3:[0.7,0.7,0.7],4:[0.6,0.59,0.6],5:[0.96,0.89,0.61],6:[0.16,0.16,0.16],7:[0.54,0.35,0.17],8:[0.12,0.62,0.23],9:[0.79,0.64,0.37],10:[0.81,0.94,0.95],11:[0.13,0.13,0.13],12:[0.7,0.23,0.18],13:[1,1,1],15:[0.88,0.09,0.13],16:[1,0.95,0],17:[0.05,0.05,0.08],18:[0.92,0.91,0.92],19:[0.95,0.04,0.95]};
 let audioCtx=null;
-function beep(freq,dur,type,vol){
+function beep(freq,dur,type,vol){if(!settings.sound)return;
   try{
     audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
     const o=audioCtx.createOscillator(),g=audioCtx.createGain();
@@ -584,7 +613,7 @@ function beep(freq,dur,type,vol){
     o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
   }catch(e){}
 }
-function boomSound(big){
+function boomSound(big){if(!settings.sound)return;
   try{
     audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
     const dur=big?1.1:0.55,len=audioCtx.sampleRate*dur;
@@ -653,19 +682,7 @@ function consume(id,n){
   if(id===ITEM.COAL)coal-=n;else inventory[id]-=n;
   renderHotbar();return true;
 }
-function renderGoal(){
-  const el=document.getElementById("goalLine");
-  if(!el)return;
-  if(player.mode!=="survival"){el.textContent="";return;}
-  const hasPick=countOf(ITEM.WOOD_PICK)>0||countOf(ITEM.STONE_PICK)>0;
-  el.textContent=
-    coalCollected>=10?"目標達成：收集 10 煤炭 ✓":
-    coalCollected>=3?`目標：累計收集煤炭 ${coalCollected}/10`:
-    hasPick?`目標：用鎬挖煤礦石，累計收集煤炭 ${coalCollected}/3`:
-    (countOf(B.PLANKS)>0||countOf(ITEM.STICK)>0)?"目標：合成一把木鎬":
-    countOf(B.LOG)>0?"目標：把原木合成木板":
-    "目標：挖 1 根原木";
-}
+function renderGoal(){}
 // dropped items in the world
 let drops=[];
 function spawnDrop(id,x,y,z){
@@ -688,7 +705,6 @@ function updateDrops(dt){
     }
     if(d.t>0.45&&dist<0.85){
       give(d.id,1);
-      toast("拾取 "+nameOf(d.id));
       beep(660,0.07,"square",0.04);
       drops.splice(i,1);scheduleSave();
     }else if(d.t>180||d.p[1]<-10)drops.splice(i,1);
@@ -780,8 +796,7 @@ function placeBlock(){
       player.health=Math.min(20,player.health+item.food);
       renderHearts();beep(520,0.1,"square",0.05);
       toast("吃下蘋果，回復血量");scheduleSave();
-    }else if(item.tool)toast(nameOf(id)+"：按住挖掘，挖石頭更快");
-    else toast(nameOf(id)+"是合成材料，開方塊選單合成");
+    }
     return;
   }
   const hit=raycast(7);if(!hit)return;
@@ -800,7 +815,6 @@ function placeBlock(){
   const info=BLOCK_INFO[id];
   if(info&&info.bomb){
     fuses.set(x+","+y+","+z,{t:info.bomb.fuse,id,x,y,z,beepT:0});
-    toast(info.name+"已引燃，"+info.bomb.fuse+" 秒後爆炸，快跑！");
   }
   renderHotbar();meshDirty=true;scheduleSave();
 }
@@ -956,7 +970,6 @@ function renderHotbar(){
 }
 function selectSlot(i){
   selSlot=i;renderHotbar();
-  toast(nameOf(hotbar[i]));
 }
 function renderHearts(){
   if(player.mode==="creative"){$("hearts").textContent="";return;}
@@ -1086,7 +1099,7 @@ addEventListener("keydown",e=>{
 addEventListener("keyup",e=>keys[e.code]=false);
 function toggleFly(){
   player.fly=!player.fly;player.vel[1]=0;
-  toast(player.fly?"飛行開啟":"飛行關閉");beep(player.fly?660:440,0.12,"square",0.05);renderMode();
+  beep(player.fly?660:440,0.12,"square",0.05);renderMode();
 }
 document.addEventListener("pointerlockchange",()=>{
   pointerLocked=document.pointerLockElement===canvas;
@@ -1096,8 +1109,8 @@ canvas.addEventListener("click",()=>{
 });
 addEventListener("mousemove",e=>{
   if(!playing||!pointerLocked)return;
-  player.yaw-=e.movementX*0.0024;
-  player.pitch-=e.movementY*0.0024;
+  player.yaw-=e.movementX*0.0024*settings.sensitivity;
+  player.pitch-=e.movementY*0.0024*settings.sensitivity;
   player.pitch=Math.max(-1.55,Math.min(1.55,player.pitch));
 });
 let mouseAction=null,actionTimer=0;
@@ -1120,16 +1133,28 @@ const joyVec=[0,0];
 let lookTouch=null,joyTouch=null;
 canvas.addEventListener("touchstart",e=>{
   if(!playing)return;
-  for(const t of e.changedTouches)
-    if(lookTouch===null)lookTouch={id:t.identifier,x:t.clientX,y:t.clientY};
+  for(const t of e.changedTouches){
+    if(lookTouch===null){
+      lookTouch={id:t.identifier,x:t.clientX,y:t.clientY,sx:t.clientX,sy:t.clientY,
+        t0:performance.now(),moved:false,holding:false,
+        timer:setTimeout(()=>{
+          if(!lookTouch||lookTouch.moved)return;
+          lookTouch.holding=true;
+          const sel=ITEM_INFO[hotbar[selSlot]];
+          if(sel&&sel.food)placeBlock(); // long-press eats
+          else{touchAction="break";actionTimer=0.24;if(player.mode==="creative")breakBlock();}
+        },300)};
+    }
+  }
   e.preventDefault();
 },{passive:false});
 canvas.addEventListener("touchmove",e=>{
   if(!playing)return;
   for(const t of e.changedTouches){
     if(lookTouch&&t.identifier===lookTouch.id){
-      player.yaw-=(t.clientX-lookTouch.x)*0.005;
-      player.pitch-=(t.clientY-lookTouch.y)*0.005;
+      if(Math.hypot(t.clientX-lookTouch.sx,t.clientY-lookTouch.sy)>14)lookTouch.moved=true;
+      player.yaw-=(t.clientX-lookTouch.x)*0.005*settings.sensitivity;
+      player.pitch-=(t.clientY-lookTouch.y)*0.005*settings.sensitivity;
       player.pitch=Math.max(-1.55,Math.min(1.55,player.pitch));
       lookTouch.x=t.clientX;lookTouch.y=t.clientY;
     }
@@ -1137,8 +1162,18 @@ canvas.addEventListener("touchmove",e=>{
   e.preventDefault();
 },{passive:false});
 const endTouch=e=>{
-  for(const t of e.changedTouches)
-    if(lookTouch&&t.identifier===lookTouch.id)lookTouch=null;
+  for(const t of e.changedTouches){
+    if(lookTouch&&t.identifier===lookTouch.id){
+      clearTimeout(lookTouch.timer);
+      const quick=performance.now()-lookTouch.t0<300;
+      if(quick&&!lookTouch.moved&&playing){
+        const sel=ITEM_INFO[hotbar[selSlot]];
+        if(!(sel&&sel.food))placeBlock(); // tap places (food needs long-press)
+      }
+      touchAction=null;
+      lookTouch=null;
+    }
+  }
 };
 canvas.addEventListener("touchend",endTouch);
 canvas.addEventListener("touchcancel",endTouch);
@@ -1177,8 +1212,6 @@ bindHold("btnJump",()=>{
   if(player.mode==="creative"&&now-lastJumpTap<320){toggleFly();lastJumpTap=0;}
   else lastJumpTap=now;
 },()=>keys.Space=false);
-bindHold("btnBreak",()=>{breakBlock();touchAction="break";actionTimer=0.24;},()=>touchAction=null);
-bindHold("btnPlace",()=>{placeBlock();touchAction="place";actionTimer=0.24;},()=>touchAction=null);
 bindHold("btnCrouch",()=>keys.Crouch=true,()=>keys.Crouch=false);
 
 function openInventory(){
@@ -1220,18 +1253,11 @@ function startGame(){
   if(isTouch)$("touchUI").classList.remove("hidden");
   playing=true;renderMode();
   if(!isTouch)canvas.requestPointerLock();
-  if(!localStorage.getItem("solocraft-tutorial-seen")){
-    localStorage.setItem("solocraft-tutorial-seen","1");
-    const steps=isTouch
-      ?["左邊搖桿移動，拖曳畫面轉視角","對準方塊按「挖」挖掘","按「放」放置方塊，點快捷欄切換","試試炸彈：放下後快跑開！","世界會自動存檔"]
-      :["WASD 移動，滑鼠轉視角，空白跳躍","左鍵挖掘，右鍵放置","1–9 或滾輪切換快捷欄，E 開方塊選單","試試炸彈：放下後快跑開！","世界會自動存檔，F 可飛行"];
-    steps.forEach((msg,i)=>setTimeout(()=>{if(playing)toast(msg);},600+i*4200));
-  }
 }
 
 // ---------- main loop ----------
 function resize(){
-  const dpr=Math.min(devicePixelRatio||1,2);
+  const dpr=Math.min(devicePixelRatio||1,settings.quality==="low"?1:settings.quality==="high"?2:1.5);
   canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;
   gl.viewport(0,0,canvas.width,canvas.height);
 }
@@ -1307,19 +1333,20 @@ function particleVerts(){
 }
 
 function dropVerts(now){
-  const cy=Math.cos(player.yaw),sy=Math.sin(player.yaw);
-  const right=[cy,0,-sy];
   const v=[];
   for(const d of drops){
     const info=BLOCK_INFO[d.id]||ITEM_INFO[d.id];
-    const texName=info?(info.side||info.tex):"錯誤紋理";
-    const uv=tileUV[texName]||tileUV["錯誤紋理"];
-    const bob=Math.sin(now/280+d.p[0])*0.06;
-    const s2=0.21;
-    const corners=[[-1,-1,0,1],[1,-1,1,1],[1,1,1,0],[-1,-1,0,1],[1,1,1,0],[-1,1,0,0]];
-    for(const[dx,dy,uu,vv]of corners){
-      v.push(d.p[0]+right[0]*dx*s2,d.p[1]+bob+dy*s2,d.p[2]+right[2]*dx*s2,
-        uv[0]+(uv[2]-uv[0])*uu,uv[1]+(uv[3]-uv[1])*vv,1.05,1,1,1,1);
+    const bob=Math.sin(now/280+d.p[0]*3+d.p[2])*0.05;
+    const ang=now/600+d.p[0]+d.p[2];
+    const ca=Math.cos(ang),sa=Math.sin(ang),sc=0.17;
+    for(const f of FACES){
+      const uv=tileUV[texFor(d.id,f.dir||0)]||tileUV[info?(info.side||info.tex):"錯誤紋理"]||tileUV["錯誤紋理"];
+      const quad=f.c.map(cc=>{
+        const lx=(cc[0]-0.5)*2*sc,lz=(cc[2]-0.5)*2*sc;
+        return[d.p[0]+lx*ca-lz*sa,d.p[1]+bob+(cc[1]-0.5)*2*sc,d.p[2]+lx*sa+lz*ca,
+          uv[0]+(uv[2]-uv[0])*cc[3],uv[1]+(uv[3]-uv[1])*cc[4],Math.max(0.75,f.sh),1,1,1,1];
+      });
+      v.push(...quad[0],...quad[1],...quad[2],...quad[0],...quad[2],...quad[3]);
     }
   }
   return v;
@@ -1358,7 +1385,12 @@ function frame(now){
       const up=(keys.Space?1:0)-((keys.Crouch||keys.ShiftLeft||keys.ShiftRight)?1:0);
       player.vel[1]+=(up*8-player.vel[1])*Math.min(1,10*dt);
     }else if(swimming){
-      player.vel[1]+=((keys.Space?3.4:-1.6)-player.vel[1])*Math.min(1,6*dt);
+      // climb onto shore: jumping in water against a 1-block ledge boosts up
+      const aheadX=Math.floor(player.pos[0]+wishX*0.8),aheadZ=Math.floor(player.pos[2]+wishZ*0.8);
+      const ledge=keys.Space&&(wishX||wishZ)&&
+        isSolid(getB(aheadX,Math.floor(player.pos[1]),aheadZ))&&
+        !isSolid(getB(aheadX,Math.floor(player.pos[1])+2,aheadZ));
+      player.vel[1]+=(((ledge?7.6:keys.Space?3.6:-1.6))-player.vel[1])*Math.min(1,(ledge?14:6)*dt);
     }else{
       player.vel[1]-=27*dt;
       if(player.vel[1]<-42)player.vel[1]=-42;
@@ -1413,7 +1445,8 @@ function frame(now){
   shake=Math.max(0,shake-dt*1.8);
 
   // render
-  gl.clearColor(sky[0],sky[1],sky[2],1);
+  const threeOk=renderThreeSky(now,sky,light);
+  gl.clearColor(sky[0],sky[1],sky[2],threeOk?0:1);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   const eye=[player.pos[0],player.pos[1]+EYE-(keys.Crouch&&!player.fly?0.35:0),player.pos[2]];
@@ -1421,7 +1454,7 @@ function frame(now){
     eye[0]+=(Math.random()-0.5)*shake*0.25;
     eye[1]+=(Math.random()-0.5)*shake*0.25;
   }
-  const proj=perspective(1.25,canvas.width/canvas.height,0.08,220);
+  const proj=perspective(settings.fov*Math.PI/180,canvas.width/canvas.height,0.08,260);
   const mvp=mulMat(proj,viewMatrix(eye,player.yaw,player.pitch));
   gl.disable(gl.BLEND);
   ensureChunks(player.pos[0],player.pos[2]);
@@ -1434,7 +1467,7 @@ function frame(now){
   gl.depthMask(false);
   // clouds drift
   const cloudMvp=mulMat(proj,viewMatrix([eye[0]-Math.floor(eye[0]/56)*56-(now/9000)%28,eye[1],eye[2]-Math.floor(eye[2]/56)*56],player.yaw,player.pitch));
-  drawBuffer(cloudBuf,cloudCount,cloudMvp,sky,Math.max(0.5,light));
+  if(!threeOk)drawBuffer(cloudBuf,cloudCount,cloudMvp,sky,Math.max(0.5,light));
   for(let cz=pcz-VIEW_R;cz<=pcz+VIEW_R;cz++)for(let cx=pcx-VIEW_R;cx<=pcx+VIEW_R;cx++){
     const c=chunks.get(ckey(cx,cz));
     if(c&&c.transBuf)drawBuffer(c.transBuf,c.transCount,mvp,sky,light);
@@ -1445,8 +1478,93 @@ function frame(now){
   gl.disable(gl.BLEND);
   if(playing){
     const hit=raycast(7);
-    if(hit)drawDynamic(outlineVerts(hit),mvp,sky,light,gl.LINES);
+    if(hit){
+      drawDynamic(outlineVerts(hit,0.004,[0.08,0.08,0.08]),mvp,sky,light,gl.LINES);
+      drawDynamic(outlineVerts(hit),mvp,sky,light,gl.LINES);
+    }
   }
+}
+
+// ---------- settings UI ----------
+function syncSettingsUI(){
+  $("setQuality").value=settings.quality;
+  $("setSens").value=settings.sensitivity;
+  $("sensVal").textContent=settings.sensitivity.toFixed(1);
+  $("setFov").value=settings.fov;
+  $("fovVal").textContent=settings.fov;
+  $("setSound").checked=settings.sound;
+}
+function openSettings(){syncSettingsUI();$("settingsOverlay").classList.remove("hidden");
+  if(document.pointerLockElement)document.exitPointerLock();}
+$("btnSettings").addEventListener("click",openSettings);
+$("btnSettings2").addEventListener("click",openSettings);
+$("btnSettingsClose").addEventListener("click",()=>$("settingsOverlay").classList.add("hidden"));
+$("setQuality").addEventListener("change",e=>{settings.quality=e.target.value;applySettings();});
+$("setSens").addEventListener("input",e=>{settings.sensitivity=+e.target.value;applySettings();syncSettingsUI();});
+$("setFov").addEventListener("input",e=>{settings.fov=+e.target.value;applySettings();syncSettingsUI();});
+$("setSound").addEventListener("change",e=>{settings.sound=e.target.checked;applySettings();});
+
+// ---------- Three.js sky & clouds ----------
+let threeSky=null;
+function initThreeSky(){
+  if(typeof THREE==="undefined")return;
+  try{
+    const renderer=new THREE.WebGLRenderer({canvas:$("sky"),antialias:false});
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(settings.fov,innerWidth/innerHeight,0.1,600);
+    const domeMat=new THREE.ShaderMaterial({
+      side:THREE.BackSide,depthWrite:false,fog:false,
+      uniforms:{top:{value:new THREE.Color(0x3a7bd5)},horizon:{value:new THREE.Color(0xbfe3f2)}},
+      vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:"uniform vec3 top;uniform vec3 horizon;varying vec3 vP;"+
+        "void main(){float h=normalize(vP).y;float k=pow(max(h,0.0),0.55);"+
+        "gl_FragColor=vec4(mix(horizon,top,k),1.0);}"});
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,14),domeMat));
+    const sun=new THREE.Mesh(new THREE.SphereGeometry(16,16,12),
+      new THREE.MeshBasicMaterial({color:0xfff2b0,fog:false}));
+    scene.add(sun);
+    const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.82,fog:false});
+    const clouds=new THREE.Group();
+    const rng=mulberry(20270101);
+    for(let i=0;i<46;i++){
+      const g=new THREE.Group();
+      const n=3+(rng()*4|0);
+      for(let j=0;j<n;j++){
+        const w=10+rng()*22,d=7+rng()*14;
+        const box=new THREE.Mesh(new THREE.BoxGeometry(w,2.2+rng()*1.6,d),cloudMat);
+        box.position.set((rng()-0.5)*22,(rng()-0.5)*1.6,(rng()-0.5)*14);
+        g.add(box);
+      }
+      g.position.set((rng()-0.5)*520,64+rng()*26,(rng()-0.5)*520);
+      clouds.add(g);
+    }
+    scene.add(clouds);
+    threeSky={renderer,scene,camera,domeMat,sun,clouds,cloudMat};
+  }catch(e){threeSky=null;}
+}
+initThreeSky();
+function renderThreeSky(now,sky,light){
+  if(!threeSky)return false;
+  const{renderer,scene,camera,domeMat,sun,clouds,cloudMat}=threeSky;
+  const w=innerWidth,h=innerHeight;
+  if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio()))
+    renderer.setSize(w,h,false);
+  camera.fov=settings.fov;camera.aspect=w/h;camera.updateProjectionMatrix();
+  camera.position.set(0,0,0);
+  camera.rotation.order="YXZ";
+  camera.rotation.y=player.yaw+Math.PI;
+  camera.rotation.x=player.pitch;
+  domeMat.uniforms.top.value.setRGB(sky[0]*0.55,sky[1]*0.72,Math.min(1,sky[2]*1.08));
+  domeMat.uniforms.horizon.value.setRGB(sky[0],sky[1],sky[2]);
+  const sunAng=dayT*Math.PI*2-Math.PI/2;
+  sun.position.set(Math.cos(sunAng)*380,Math.sin(sunAng)*380,-120);
+  sun.material.color.setRGB(1,0.82+0.13*light,0.45+0.35*light);
+  clouds.position.x=((now/1400)%560)-280-(player.pos[0]%560);
+  clouds.position.z=-(player.pos[2]%560);
+  cloudMat.opacity=0.35+0.5*light;
+  renderer.render(scene,camera);
+  return true;
 }
 
 // ---------- boot ----------

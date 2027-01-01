@@ -184,6 +184,11 @@ const tests = `
   assert('v4 edits save/load far block', loadGame() && getB(500,30,-420) === B.BRICK);
   const ov = outlineVerts({x:0,y:10,z:0});
   assert('selection outline white tile', ov.length > 0 && ov[5] === 1.6);
+  drops=[{id:B.GRASS,p:[32.5,20,32.5],v:[0,0,0],t:0}];
+  assert('drop renders as 3D cube', dropVerts(0).length===36*10);
+  settings.quality='high';applySettings();
+  assert('quality setting widens view', VIEW_R===4);
+  settings.quality='medium';applySettings();
   console.log(out.join('\\n'));
 })().catch(e => { console.error('TEST ERROR', e); process.exitCode = 1; });
 `;
