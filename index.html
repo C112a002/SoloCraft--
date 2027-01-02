@@ -167,7 +167,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.6 深地與豐富地形，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.7 多存檔與匯出入，多人模式開發中</p>
   </div>
 </div>
 
@@ -276,7 +276,7 @@ function texFor(id,dir){const i=BLOCK_INFO[id]||ITEM_INFO[id];if(!i)return "錯�
 
 // ---------- settings ----------
 let VIEW_R=3;
-const settings=Object.assign({quality:"medium",sensitivity:1,fov:75,sound:true,hints:false},
+const settings=Object.assign({quality:"medium",sensitivity:1,fov:75,sound:true,hints:false,autosave:30},
   (()=>{try{return JSON.parse(localStorage.getItem("solocraft-settings")||"{}");}catch(e){return{};}})());
 if(!isFinite(settings.sensitivity))settings.sensitivity=1;
 if(!isFinite(settings.fov))settings.fov=75;
@@ -1397,7 +1397,7 @@ $("btnMode").addEventListener("click",toggleMode);
 $("btnMode2").addEventListener("click",toggleMode);
 $("btnMenu").addEventListener("click",()=>{
   saveGame();playing=false;
-  $("menu").classList.remove("hidden");
+  $("menu").classList.remove("hidden");renderSlots();
   if(document.pointerLockElement)document.exitPointerLock();
 });
 $("btnPlay").addEventListener("click",startGame);
@@ -1418,6 +1418,54 @@ $("btnNew").addEventListener("click",()=>{
   toast("新世界已建立");
   startGame();
 });
+function slotPreview(n){
+  try{
+    let raw=localStorage.getItem(slotKey(n));
+    if(!raw&&n===1)raw=localStorage.getItem(SAVE_KEY);
+    if(!raw)return"空";
+    const s=JSON.parse(raw);
+    const mins=Math.floor((s.playSeconds||0)/60);
+    const pos=s.pos?s.pos.map(v=>Math.round(v)).join(","):"?";
+    return (s.name||("世界 "+n))+" · "+mins+" 分 · 煤炭 "+(s.coal||0)+" · "+pos;
+  }catch(e){return"損壞";}
+}
+function renderSlots(){
+  const row=$("slotRow");row.innerHTML="";
+  for(let n=1;n<=4;n++){
+    const b=document.createElement("button");
+    b.className="tbtn";b.style.fontSize="12px";
+    b.textContent=(n===currentSlot?"▶ ":"")+n+"："+slotPreview(n);
+    if(n===currentSlot)b.style.outline="2px solid #fff";
+    b.addEventListener("click",()=>{
+      if(n===currentSlot)return;
+      saveGame();currentSlot=n;localStorage.setItem("solocraft-slot",String(n));
+      if(!loadGame()){generateWorld((Math.random()*1e9)|0);inventory={};coal=0;coalCollected=0;playSeconds=0;resetPlayer();saveGame();}
+      meshDirty=true;renderMode();renderSlots();toast("已切換到存檔 "+n);
+    });
+    row.appendChild(b);
+  }
+}
+$("btnExport").addEventListener("click",()=>{
+  saveGame();
+  const raw=localStorage.getItem(slotKey(currentSlot));if(!raw){toast("沒有存檔可匯出");return;}
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([raw],{type:"application/json"}));
+  a.download="solocraft-world-"+currentSlot+".json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
+$("btnImport").addEventListener("click",()=>$("importFile").click());
+$("importFile").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(text=>{
+    const s=JSON.parse(text);
+    if(typeof s.seed!=="number"||!s.edits)throw new Error("bad");
+    localStorage.setItem(slotKey(currentSlot),text);
+    if(loadGame()){meshDirty=true;renderMode();renderSlots();toast("世界已匯入存檔 "+currentSlot);}
+    else toast("匯入失敗：格式不符");
+  }).catch(()=>toast("匯入失敗：不是 SoloCraft 世界檔"));
+  e.target.value="";
+});
+renderSlots();
 function startGame(){
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement){const r=el.requestFullscreen();if(r&&r.catch)r.catch(()=>{});}}catch(e){}
   $("menu").classList.add("hidden");
@@ -1527,6 +1575,7 @@ let lastT=performance.now(),fallStart=null,hudTimer=0,cactusTimer=0;
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
+  if(playing)playSeconds+=dt;
   rebuildMesh();
   dayT=(dayT+dt/420)%1;
   let{sky,light}=skyColors();
@@ -1669,6 +1718,7 @@ function syncSettingsUI(){
   $("fovVal").textContent=settings.fov;
   $("setSound").checked=settings.sound;
   $("setHints").checked=settings.hints;
+  $("setAutosave").value=String(settings.autosave??30);
 }
 function openSettings(){syncSettingsUI();$("settingsOverlay").classList.remove("hidden");
   if(document.pointerLockElement)document.exitPointerLock();}
@@ -1680,6 +1730,7 @@ $("setSens").addEventListener("input",e=>{settings.sensitivity=+e.target.value;a
 $("setFov").addEventListener("input",e=>{settings.fov=+e.target.value;applySettings();syncSettingsUI();});
 $("setSound").addEventListener("change",e=>{settings.sound=e.target.checked;applySettings();});
 $("setHints").addEventListener("change",e=>{settings.hints=e.target.checked;applySettings();renderGoal();});
+$("setAutosave").addEventListener("change",e=>{settings.autosave=+e.target.value;applySettings();scheduleSave();});
 $("btnSettingsReset").addEventListener("click",()=>{
   Object.assign(settings,{quality:"medium",sensitivity:1,fov:75,sound:true,hints:false});
   applySettings();syncSettingsUI();renderGoal();
