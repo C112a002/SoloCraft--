@@ -6,7 +6,9 @@ IDS = {'草':'grass','草側面':'grass_side','泥土':'dirt','石頭':'stone','
 '木板':'planks','玻璃':'glass','煤礦石':'coal_ore','磚塊':'brick','雪':'snow','水':'water',
 '炸彈':'bomb','核彈':'nuke','黑洞炸彈':'blackhole_bomb','虛空炸彈':'void_bomb',
 '錯誤紋理':'error','工作台':'crafting_table','工作台側面':'table_side','煤炭':'coal',
-'木棍':'stick','木鎬':'wood_pick','石鎬':'stone_pick','火把':'torch','蘋果':'apple'}
+'木棍':'stick','木鎬':'wood_pick','石鎬':'stone_pick','火把':'torch','蘋果':'apple',
+'圓石':'cobblestone','苔石':'mossy','石磚':'stone_brick','砂岩':'sandstone','黏土':'clay',
+'冰':'ice','仙人掌':'cactus','南瓜':'pumpkin','鐵礦石':'iron_ore','鐵錠':'iron_ingot','鐵鎬':'iron_pick'}
 files = []
 for d in ('assets-normalized','assets-generated'):
     for f in sorted(glob.glob(os.path.join(root,d,'*.png'))):

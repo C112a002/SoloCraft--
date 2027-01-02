@@ -168,7 +168,7 @@
     <p>點選方塊或物品放進目前的快捷欄格子。生存模式挖掘會掉落物品，走過去拾取。</p>
     <div id="invGrid"></div>
     <details style="margin-top:12px;text-align:left"><summary style="cursor:pointer;font-weight:700">配方圖鑑（自己查）</summary>
-    <p style="line-height:1.9;margin:8px 0 0">原木 → 木板×4<br>木板×2 → 木棍×4<br>木板×2＋木棍×2 → 木鎬<br>石頭×2＋木棍×2 → 石鎬<br>煤炭＋木棍 → 火把×4<br>木板×4 → 工作台<br>煤炭×2＋碎石×2 → 炸彈<br>圓石×2 → 石磚×2<br>沙子×2 → 砂岩<br>黏土×2 → 磚塊</p></details>
+    <p style="line-height:1.9;margin:8px 0 0">原木 → 木板×4<br>木板×2 → 木棍×4<br>木板×2＋木棍×2 → 木鎬<br>石頭或圓石×2＋木棍×2 → 石鎬<br>鐵錠×2＋木棍×2 → 鐵鎬<br>煤炭＋木棍 → 火把×4<br>木板×4 → 工作台<br>煤炭×2＋碎石×2 → 炸彈<br>圓石×2 → 石磚×2<br>沙子×2 → 砂岩<br>黏土×2 → 磚塊</p></details>
     <h1 style="font-size:20px;margin-top:18px">2×2 合成</h1>
     <p style="font-size:13px">點下方材料放進合成格，點結果完成合成。原木→木板→木棍→木鎬，一路挖到煤炭做火把。</p>
     <div id="craftWrap">
@@ -218,7 +218,7 @@ const BLOCK_INFO={
  30:{name:"鐵礦石",tex:"鐵礦石",drop:"iron"},
 };
 // items (non-block): id >= 100
-const ITEM={COAL:100,STICK:101,WOOD_PICK:102,STONE_PICK:103,APPLE:104,IRON:105};
+const ITEM={COAL:100,STICK:101,WOOD_PICK:102,STONE_PICK:103,APPLE:104,IRON:105,IRON_PICK:106};
 const ITEM_INFO={
  100:{name:"煤炭",tex:"煤炭"},
  101:{name:"木棍",tex:"木棍"},
@@ -226,6 +226,7 @@ const ITEM_INFO={
  103:{name:"石鎬",tex:"石鎬",tool:2},
  104:{name:"蘋果",tex:"蘋果",food:5},
  105:{name:"鐵錠",tex:"鐵錠"},
+ 106:{name:"鐵鎬",tex:"鐵鎬",tool:3},
 };
 const HARDNESS={1:0.45,2:0.45,3:2.2,4:0.5,5:0.45,7:1.2,8:0.2,9:0.9,10:0.3,11:2.6,12:1.8,13:0.3,15:0.4,16:0.4,17:0.4,18:0.4,19:0.5,20:1.0,21:0.1,22:2.0,23:2.0,24:2.2,25:1.4,26:0.5,27:0.5,28:0.3,29:0.6,30:3.0};
 const STONE_LIKE=new Set([3,11,12,22,23,24,25,30]);
@@ -255,11 +256,11 @@ function breakTime(id){
   let t=HARDNESS[id]??0.6;
   const tool=(ITEM_INFO[hotbar[selSlot]]||{}).tool||0;
   if(STONE_LIKE.has(id)){
-    if(tool===1)t*=0.45;else if(tool===2)t*=0.2;
+    if(tool===1)t*=0.45;else if(tool===2)t*=0.2;else if(tool===3)t*=0.1;
   }else if(tool>0)t*=0.7;
   return t;
 }
-const PLACEABLE=[1,2,3,4,5,7,8,9,10,11,12,13,20,21,6,15,16,17,18,19];
+const PLACEABLE=[1,2,3,22,23,24,4,5,25,26,27,28,29,7,8,9,10,11,30,12,13,20,21,6,15,16,17,18,19];
 function isSolid(id){return id!==0&&id!==B.WATER&&id!==B.TORCH;}
 function isOpaque(id){return id!==0&&id!==B.WATER&&id!==B.GLASS&&id!==B.TORCH;}
 function texFor(id,dir){const i=BLOCK_INFO[id];if(!i)return "錯誤紋理";if(dir===1)return i.top||i.tex;if(dir===-1)return i.bottom||i.tex;return i.side||i.tex;}
@@ -382,7 +383,7 @@ function genChunk(cx,cz){
         id=B.STONE;
         const r=hash2(x*7+y*13,z*11-y,4);
         if(r<0.012)id=B.COAL_ORE;
-        else if(y<14&&r<0.018)id=B.IRON_ORE;
+        else if(y<14&&hash2(Math.floor(x/3)*7+y,Math.floor(z/3)*11,47)<0.02&&r<0.5)id=B.IRON_ORE;
         else if(r<0.036)id=B.GRAVEL;
         else if(y+1<h-2&&isCave(x,y+1,z,h))id=hash2(x+y,z,42)<0.35?B.MOSSY:B.COBBLE;
       }
@@ -821,6 +822,7 @@ const RECIPES=[
   {in:{[B.PLANKS]:2,[ITEM.STICK]:2},out:ITEM.WOOD_PICK,n:1,label:"木板 ×2＋木棍 ×2 → 木鎬"},
   {in:{[B.STONE]:2,[ITEM.STICK]:2},out:ITEM.STONE_PICK,n:1,label:"石頭 ×2＋木棍 ×2 → 石鎬"},
   {in:{[B.COBBLE]:2,[ITEM.STICK]:2},out:ITEM.STONE_PICK,n:1,label:"圓石 ×2＋木棍 ×2 → 石鎬"},
+  {in:{[ITEM.IRON]:2,[ITEM.STICK]:2},out:ITEM.IRON_PICK,n:1,label:"鐵錠 ×2＋木棍 ×2 → 鐵鎬"},
   {in:{[ITEM.COAL]:1,[ITEM.STICK]:1},out:B.TORCH,n:4,label:"煤炭 ×1＋木棍 ×1 → 火把 ×4"},
   {in:{[B.PLANKS]:4},out:B.TABLE,n:1,label:"木板 ×4 → 工作台"},
   {in:{[ITEM.COAL]:2,[B.GRAVEL]:2},out:B.BOMB,n:1,label:"煤炭 ×2＋碎石 ×2 → 炸彈"},
