@@ -180,7 +180,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 × 星雲 合作製作 · v2.7 水面貼合修復，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 × 星雲 合作製作 · v2.8 程序水強化，多人模式開發中</p>
   </div>
 </div>
 
@@ -582,7 +582,7 @@ const VS=`attribute vec3 p;attribute vec2 uv;attribute float sh;attribute float 
 uniform mat4 mvp;uniform float uTime;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;varying vec3 vPos;
 void main(){vUv=uv;vSh=sh;vAl=al;vCol=col;vPos=p;
 vec3 pp=p;
-if(al<0.9)pp.y+=sin(p.x*1.4+uTime*1.8)*0.035+cos(p.z*1.1-uTime*1.4)*0.035;
+if(al<0.9)pp.y+=sin(p.x*1.6+uTime*2.6)*0.06+cos(p.z*1.3-uTime*2.1)*0.06;
 vec4 wp=mvp*vec4(pp,1.0);vDist=-wp.z;gl_Position=wp;}`;
 const FS=`precision highp float;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;varying vec3 vPos;
 uniform sampler2D tex;uniform vec3 fogColor;uniform float dayLight;uniform vec3 sunTint;uniform float uTime;
@@ -592,25 +592,25 @@ vec3 col;
 if(vAl<0.9){ // rendered water: fresnel + sky-following color + procedural normal, no texture
   vec3 viewDir=normalize(camPos-vPos);
   float fres=pow(1.0-max(viewDir.y,0.0),2.2);
-  float w1=sin(vPos.x*2.1+uTime*1.7)*sin(vPos.z*1.8-uTime*1.3);
-  float w2=sin((vPos.x+vPos.z)*3.4-uTime*2.6);
-  vec3 nrm=normalize(vec3(w1*0.18,1.0,w2*0.18));
+  float w1=sin(vPos.x*2.6+uTime*2.6+vPos.z*0.8)*sin(vPos.z*2.2-uTime*2.0);
+  float w2=sin((vPos.x*1.3+vPos.z)*4.6-uTime*4.2);
+  vec3 nrm=normalize(vec3(w1*0.38,1.0,w2*0.38));
   float ndl=max(dot(nrm,normalize(vec3(0.4,0.8,0.3))),0.0);
-  float sparkle=smoothstep(0.72,0.98,w1*0.6+w2*0.4);
+  float sparkle=smoothstep(0.55,0.95,w1*0.6+w2*0.4);
   vec3 deep=vec3(0.03,0.20,0.42),shallow=vec3(0.12,0.52,0.62);
   vec3 base=mix(deep,shallow,0.35+0.4*ndl);
   vec3 skyRef=fogColor*1.15;
   col=mix(base,skyRef,clamp(fres*0.85+0.08,0.0,0.92))*vSh*dayLight*sunTint;
-  col+=sparkle*(0.12+0.3*fres)*dayLight;
+  col+=sparkle*(0.30+0.55*fres)*dayLight;
 }else{
   vec4 c=texture2D(tex,vUv);if(c.a<0.05)discard;
   col=c.rgb*vCol*vSh*dayLight*sunTint;
 }
 col=pow(col,vec3(0.92));
-float f=underwater>0.5?smoothstep(2.0,18.0,vDist):smoothstep(34.0,68.0,vDist);
+float f=underwater>0.5?smoothstep(1.0,9.0,vDist):smoothstep(34.0,68.0,vDist);
 vec3 fogC=underwater>0.5?vec3(0.05,0.30,0.45)*dayLight:fogColor;
 col=mix(col,fogC,f);
-if(underwater>0.5)col=mix(col,vec3(0.08,0.38,0.52)*dayLight,0.35);
+if(underwater>0.5)col=mix(col,vec3(0.05,0.30,0.45)*dayLight,0.55);
 float outA=vAl<0.9?0.72:vAl;
 gl_FragColor=vec4(col,outA);}`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
