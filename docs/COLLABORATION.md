@@ -47,3 +47,7 @@
 ## v0.4（2027-01-01）
 - 3D 掉落物、移除提示、Three.js 天空雲（CDN+fallback）、水中爬岸、設定（畫質/靈敏度/FOV/音效）、搖桿右移 25px、單點放置/長按挖掘攻擊吃食物。
 - 原初之人：多人興趣管理與畫質連動——client 送 requestedViewDistance(2/3/4)，server 依房間上限核准；興趣半徑即資訊邊界（半徑外位置/edits 不送）。
+
+## v0.5（2027-01-02）
+- 五生態域、洞穴、新方塊 22-30、鐵錠 105、terrainGenVersion 2。
+- 原初之人多人清單：needsTool 伺服器判定、掉落表進 registry 版本、物理屬性（damage/friction）進 registry、房間地形升級房主確認全房同步。單人已先做仙人掌傷害與冰面滑動。
