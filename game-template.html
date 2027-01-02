@@ -1115,7 +1115,7 @@ function renderInventory(){
     grid.appendChild(d);
   };
   for(const id of PLACEABLE)addItem(id);
-  for(const id of[ITEM.COAL,ITEM.STICK,ITEM.WOOD_PICK,ITEM.STONE_PICK,ITEM.APPLE])addItem(id);
+  for(const id of[ITEM.COAL,ITEM.IRON,ITEM.STICK,ITEM.WOOD_PICK,ITEM.STONE_PICK,ITEM.IRON_PICK,ITEM.APPLE])addItem(id);
   renderCrafting();
 }
 function renderCrafting(){
@@ -1136,7 +1136,7 @@ function renderCrafting(){
     rEl.className="empty";rEl.textContent="結果";
   }
   const mats=$("craftMats");mats.innerHTML="";
-  const MATS=[B.LOG,B.PLANKS,B.STONE,B.GRAVEL,ITEM.STICK,ITEM.COAL];
+  const MATS=[B.LOG,B.PLANKS,B.STONE,B.COBBLE,B.GRAVEL,B.SAND,B.CLAY,ITEM.STICK,ITEM.COAL,ITEM.IRON];
   for(const id of MATS){
     const inGrid=craftGrid.filter(x=>x===id).length;
     const avail=player.mode==="creative"?Infinity:countOf(id)-inGrid;
