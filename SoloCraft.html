@@ -158,7 +158,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.5 地形洞穴與新方塊，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.6 深地與豐富地形，多人模式開發中</p>
   </div>
 </div>
 
@@ -279,7 +279,7 @@ function applySettings(){
 applySettings();
 
 // ---------- world (infinite terrain, chunked) ----------
-const W=64,D=64,H=40,WATER_Y=11; // W/D: legacy spawn area size
+const W=64,D=64,H=150,WATER_Y=104; // W/D: legacy spawn area size
 const CH=16; // chunk size, render radius in chunks
 let seed=(Math.random()*1e9)|0;
 const chunks=new Map(); // "cx,cz" -> {data,meshBuf,meshCount,transBuf,transCount,dirty}
@@ -322,15 +322,25 @@ function terrainH(x,z){
 function smoothstep(a,b,v){const k=Math.max(0,Math.min(1,(v-a)/(b-a)));return k*k*(3-2*k);}
 function terrainHRaw(x,z){
   const dSpawn=Math.hypot(x-32,z-32);
-  let amp=0.35+0.65*Math.min(1,dSpawn/40);
-  // continuous biome blending: no cliff walls at biome borders
+  const spawnK=Math.min(1,dSpawn/45);
   const mountainK=smoothstep(0.56,0.8,vnoise(x,z,110,23));
   const desertK=smoothstep(0.55,0.72,vnoise(x,z,90,21))*(1-smoothstep(0.38,0.52,vnoise(x,z,70,22)));
-  amp*=1+0.95*mountainK;
-  amp*=1-0.45*desertK;
-  const n=vnoise(x,z,30,1)*0.78+vnoise(x,z,13,2)*0.22;
-  let h=Math.floor(9+n*15*amp+amp*2);
-  return Math.max(4,Math.min(H-8,h));
+  const hills=vnoise(x,z,34,1)*0.7+vnoise(x,z,15,2)*0.3;
+  const slopes=vnoise(x,z,80,3);
+  let h=106+(hills-0.5)*13*(0.35+0.65*spawnK);
+  h+=(slopes-0.5)*16*spawnK;                       // varied slopes & plains
+  h+=mountainK*(14+vnoise(x,z,42,5)*22)*spawnK;    // high mountains
+  h-=desertK*2;
+  // lakes: broad depressions below water level
+  const lakeK=smoothstep(0.6,0.74,vnoise(x,z,58,24));
+  h-=lakeK*8*spawnK;
+  // canyons: narrow ridged-noise carve
+  const canyon=Math.abs(vnoise(x,z,76,51)-0.5);
+  if(canyon<0.04)h-=(0.04-canyon)/0.04*17*spawnK;
+  // giant pits: rare deep craters
+  const pitK=smoothstep(0.76,0.88,vnoise(x,z,95,52));
+  h-=pitK*24*spawnK;
+  return Math.max(88,Math.min(H-10,Math.floor(h)));
 }
 function hash3(x,y,z,salt){
   let h=(seed^Math.imul(x|0,374761393)^Math.imul(y|0,2246822519)^Math.imul(z|0,668265263)^Math.imul(salt|0,1442695041))|0;
@@ -352,18 +362,26 @@ function caveNoise(x,y,z){
     out+=v(x0+dx,y0+dy,z0+dz)*(dx?sx:1-sx)*(dy?sy:1-sy)*(dz?sz:1-sz);
   return out;
 }
+const caveResultCache=new Map();
 function isCave(x,y,z,surface){
   if(y<3||y>=surface-2)return false;
   const depth=surface-y;
-  const t=depth>10?0.63:0.68; // deeper = bigger caves
-  return caveNoise(x,y,z)>t;
+  const t=depth>10?0.63:0.68;
+  const key=(x>>1)+","+(y>>1)+","+(z>>1)+","+(depth>10?1:0);
+  let r=caveResultCache.get(key);
+  if(r===undefined){
+    r=caveNoise(x&~1,y&~1,z&~1)>t;
+    if(caveResultCache.size>80000)caveResultCache.clear();
+    caveResultCache.set(key,r);
+  }
+  return r;
 }
 function treeAt(x,z){
   const biome=biomeAt(x,z);
   if(biome==="desert"||biome==="snow")return 0;
   if(hash2(x,z,7)>(biome==="forest"?0.03:0.012))return 0;
   const h=terrainH(x,z);
-  if(h<=WATER_Y+1||h>=19)return 0;
+  if(h<=WATER_Y+1||h>=116)return 0;
   return 4+((hash2(x,z,8)*2)|0);
 }
 function genChunk(cx,cz){
@@ -379,18 +397,19 @@ function genChunk(cx,cz){
       else if(y===h){
         if(h<=WATER_Y+1)id=hash2(x,z,41)<0.18?B.CLAY:B.SAND;
         else if(biome==="desert")id=B.SAND;
-        else if(biome==="snow"||h>=21)id=B.SNOW;
-        else if(biome==="mountain"&&h>=18)id=B.STONE;
+        else if(biome==="snow"||h>=122)id=B.SNOW;
+        else if(biome==="mountain"&&h>=114)id=B.STONE;
         else id=B.GRASS;
       }
       else if(y>h-3)id=(h<=WATER_Y+1||biome==="desert")?(y===h-2&&biome==="desert"?B.SANDSTONE:B.SAND):B.DIRT;
       else{
         id=B.STONE;
-        const r=hash2(x*7+y*13,z*11-y,4);
+        let fh=(Math.imul(x,374761393)^Math.imul(y,2246822519)^Math.imul(z,668265263)^seed)|0;
+        fh=Math.imul(fh^(fh>>>13),1274126177);const r=((fh^(fh>>>16))>>>0)/4294967296;
         if(r<0.012)id=B.COAL_ORE;
-        else if(y<14&&hash2(Math.floor(x/3)*7+y,Math.floor(z/3)*11,47)<0.02&&r<0.5)id=B.IRON_ORE;
+        else if(y<82&&r<0.02&&hash2(Math.floor(x/3)*7+y,Math.floor(z/3)*11,47)<0.35)id=B.IRON_ORE;
         else if(r<0.036)id=B.GRAVEL;
-        else if(y+1<h-2&&isCave(x,y+1,z,h))id=hash2(x+y,z,42)<0.35?B.MOSSY:B.COBBLE;
+        else if(y+1<h-2&&isCave(x,y+1,z,h))id=r<0.5?B.MOSSY:B.COBBLE;
       }
       set(lx,y,lz,id);
     }
@@ -460,7 +479,7 @@ function countBlocks(id){
   return n;
 }
 function generateWorld(s){
-  seed=s;chunks.clear();edits.clear();biomeCache.clear();heightCache.clear();caveCache.clear();
+  seed=s;chunks.clear();edits.clear();biomeCache.clear();heightCache.clear();caveCache.clear();caveResultCache.clear();
   ensureChunks(32,32);
   // guaranteed shallow coal near spawn (Solovia review)
   let placed=0;
@@ -1031,7 +1050,7 @@ function saveGame(){
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
       seed,edits:Object.fromEntries(edits),pos:player.pos,yaw:player.yaw,pitch:player.pitch,
-      formatVersion:4,terrainGenVersion:3,savedAt:Date.now(),
+      formatVersion:4,terrainGenVersion:4,savedAt:Date.now(),
       mode:player.mode,inventory,coal,coalCollected,leavesSinceApple,hotbar,health:player.health,
     }));
   }catch(e){}
@@ -1041,7 +1060,7 @@ function loadGame(){
     const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
     const s=JSON.parse(raw);
     seed=s.seed;
-    chunks.clear();edits.clear();biomeCache.clear();heightCache.clear();caveCache.clear();
+    chunks.clear();edits.clear();biomeCache.clear();heightCache.clear();caveCache.clear();caveResultCache.clear();
     if(s.formatVersion>=4&&s.edits){
       for(const[k,id]of Object.entries(s.edits))edits.set(k,id);
     }else if(s.world){
