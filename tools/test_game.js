@@ -189,6 +189,12 @@ const tests = `
   settings.quality='high';applySettings();
   assert('quality setting widens view', VIEW_R===4);
   settings.quality='medium';applySettings();
+  generateWorld(4242);
+  let caveAir=0;for(let x=0;x<64;x++)for(let z=0;z<64;z++)for(let y=3;y<12;y++)if(getB(x,y,z)===0)caveAir++;
+  assert('caves carve underground air ('+caveAir+')', caveAir>200);
+  const biomeSet=new Set();for(let x=-600;x<600;x+=24)for(let z=-600;z<600;z+=24)biomeSet.add(biomeAt(x,z));
+  assert('multiple biomes exist', biomeSet.size>=4);
+  assert('new blocks registered', BLOCK_INFO[B.COBBLE]&&BLOCK_INFO[B.IRON_ORE]&&BLOCK_REGISTRY[30].drop===105);
   console.log(out.join('\\n'));
 })().catch(e => { console.error('TEST ERROR', e); process.exitCode = 1; });
 `;
