@@ -1681,7 +1681,7 @@ function resize(){
 addEventListener("resize",resize);resize();
 
 let dayT=0.32; // 0..1, slow cycle
-const TIME_PARAM=new URLSearchParams(location.search).get("time");
+const TIME_PARAM=(typeof URLSearchParams!=="undefined" && typeof location!=="undefined")?new URLSearchParams(location.search).get("time"):null;
 const TIME_FIX={sunrise:0.03,noon:0.25,dusk:0.52,midnight:0.75}[TIME_PARAM];
 if(TIME_FIX!==undefined)dayT=TIME_FIX;
 function skyColors(){
