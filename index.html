@@ -57,7 +57,7 @@
   .abtn:active{background:rgba(0,0,0,.65)}
   #btnJump{right:20px;bottom:150px}
   #btnCrouch{right:96px;bottom:172px;width:56px;height:56px;font-size:14px}
-  #breakBar{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);width:120px;height:10px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.6);border-radius:6px;z-index:6;overflow:hidden}
+  #breakBar{position:fixed;left:50%;top:calc(50% + 30px);transform:translateX(-50%);width:170px;height:16px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.6);border-radius:6px;z-index:6;overflow:hidden}
   #breakFill{height:100%;width:0%;background:#ffd94d}
   #craftWrap{display:flex;gap:14px;align-items:center;margin:12px 0;flex-wrap:wrap}
   #craftGrid{display:grid;grid-template-columns:repeat(2,58px);gap:6px}
@@ -115,6 +115,9 @@
       <select id="setAutosave"><option value="30">30 秒</option><option value="60">1 分鐘</option><option value="0">手動</option></select>
     </label>
     <label class="setrow">目標提示 <input type="checkbox" id="setHints"></label>
+    <label class="setrow">搖桿透明度 <input type="range" id="setJoyOp" min="0.2" max="1" step="0.1"></label>
+    <label class="setrow">搖桿大小 <input type="range" id="setJoySize" min="90" max="170" step="5"></label>
+    <label class="setrow">搖桿左右位置 <input type="range" id="setJoyLeft" min="8" max="110" step="1"></label>
     <button class="bigbtn" id="btnSettingsReset" style="background:#5a6b7a">恢復預設</button>
     <button class="bigbtn" id="btnSettingsClose">完成</button>
   </div>
@@ -167,7 +170,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.8 生存深度，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.9 UI 與手感，多人模式開發中</p>
   </div>
 </div>
 
@@ -278,12 +281,16 @@ function texFor(id,dir){const i=BLOCK_INFO[id]||ITEM_INFO[id];if(!i)return "錯�
 
 // ---------- settings ----------
 let VIEW_R=3;
-const settings=Object.assign({quality:"medium",sensitivity:1,fov:75,sound:true,hints:false,autosave:30},
+const settings=Object.assign({quality:"medium",sensitivity:1,fov:75,sound:true,hints:false,autosave:30,joyOp:0.85,joySize:124,joyLeft:43},
   (()=>{try{return JSON.parse(localStorage.getItem("solocraft-settings")||"{}");}catch(e){return{};}})());
 if(!isFinite(settings.sensitivity))settings.sensitivity=1;
 if(!isFinite(settings.fov))settings.fov=75;
 function applySettings(){
   VIEW_R=settings.quality==="low"?2:settings.quality==="high"?4:3;
+  const joy=document.getElementById("joy");
+  if(joy){joy.style.opacity=settings.joyOp??0.85;
+    joy.style.width=joy.style.height=(settings.joySize||124)+"px";
+    joy.style.left=(settings.joyLeft??43)+"px";}
   localStorage.setItem("solocraft-settings",JSON.stringify(settings));
   try{resize();}catch(e){}
 }
@@ -913,7 +920,7 @@ function completeBreak(hit){
   }
   meshDirty=true;scheduleSave();
 }
-let attackCd=0;
+let attackCd=0,digSoundTimer=0;
 function breakBlock(){
   if(attackMonster())return;
   const hit=raycast(7);if(!hit)return;
@@ -937,6 +944,8 @@ function updateBreaking(dt,holding){
   const key=hit.x+","+hit.y+","+hit.z;
   if(breakTarget!==key){breakTarget=key;breakProgress=0;}
   breakProgress+=dt/Math.max(0.05,breakTime(hit.id));
+  digSoundTimer-=dt;
+  if(digSoundTimer<=0){digSoundTimer=0.22;beep(420-Math.min(300,(HARDNESS[hit.id]||0.6)*110),0.05,"square",0.025);}
   bar.classList.remove("hidden");
   document.getElementById("breakFill").style.width=Math.min(100,breakProgress*100)+"%";
   if(Math.random()<0.35)
@@ -1200,7 +1209,11 @@ function renderHotbar(){
       ?`<span class="key">${i+1}</span><span class="cnt" style="opacity:.45">${i===selSlot?"空":""}</span>`
       :`<img src="${iconFor(id)}" alt=""><span class="key">${i+1}</span><span class="cnt">${cnt}</span>`;
     d.title=nameOf(id);
-    d.addEventListener("pointerdown",e=>{e.stopPropagation();selectSlot(i);});
+    let lpTimer=null;
+    d.addEventListener("pointerdown",e=>{e.stopPropagation();selectSlot(i);
+      lpTimer=setTimeout(()=>toast(nameOf(id)+" × "+(player.mode==="survival"?countOf(id):"∞")),450);});
+    d.addEventListener("pointerup",()=>clearTimeout(lpTimer));
+    d.addEventListener("pointerleave",()=>clearTimeout(lpTimer));
     bar.appendChild(d);
   });
 }
@@ -1798,6 +1811,9 @@ function syncSettingsUI(){
   $("setSound").checked=settings.sound;
   $("setHints").checked=settings.hints;
   $("setAutosave").value=String(settings.autosave??30);
+  $("setJoyOp").value=settings.joyOp??0.85;
+  $("setJoySize").value=settings.joySize||124;
+  $("setJoyLeft").value=settings.joyLeft??43;
 }
 function openSettings(){syncSettingsUI();$("settingsOverlay").classList.remove("hidden");
   if(document.pointerLockElement)document.exitPointerLock();}
@@ -1810,6 +1826,9 @@ $("setFov").addEventListener("input",e=>{settings.fov=+e.target.value;applySetti
 $("setSound").addEventListener("change",e=>{settings.sound=e.target.checked;applySettings();});
 $("setHints").addEventListener("change",e=>{settings.hints=e.target.checked;applySettings();renderGoal();});
 $("setAutosave").addEventListener("change",e=>{settings.autosave=+e.target.value;applySettings();scheduleSave();});
+$("setJoyOp").addEventListener("input",e=>{settings.joyOp=+e.target.value;applySettings();});
+$("setJoySize").addEventListener("input",e=>{settings.joySize=+e.target.value;applySettings();});
+$("setJoyLeft").addEventListener("input",e=>{settings.joyLeft=+e.target.value;applySettings();});
 $("btnSettingsReset").addEventListener("click",()=>{
   Object.assign(settings,{quality:"medium",sensitivity:1,fov:75,sound:true,hints:false});
   applySettings();syncSettingsUI();renderGoal();
