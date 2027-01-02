@@ -395,6 +395,10 @@ function genChunk(cx,cz){
       const n=2+((hash2(x,z,44)*2)|0);
       for(let y=h+1;y<=h+n;y++)set(lx,y,lz,B.CACTUS);
     }
+    if(h>WATER_Y+2&&Math.hypot(x-32,z-32)>12&&hash2(x,z,46)<0.0012){
+      for(let y=h;y>=Math.max(4,h-9);y--)set(lx,y,lz,0);
+      set(lx,Math.max(3,h-10),lz,B.MOSSY);
+    }
     if((biome==="plains"||biome==="forest")&&h>WATER_Y+1&&get(lx,h,lz)===B.GRASS&&hash2(x,z,45)<0.004)
       set(lx,h+1,lz,B.PUMPKIN);
   }
@@ -892,14 +896,14 @@ function updateBreaking(dt,holding){
 }
 function placeBlock(){
   const id=hotbar[selSlot];
-  const item=ITEM_INFO[id];
+  const item=ITEM_INFO[id]||(id===B.PUMPKIN?{food:4,name:"南瓜"}:null);
   if(item){
     if(item.food){
       if(player.health>=20){toast("血量已滿");return;}
-      if(player.mode==="survival"&&!consume(id,1)){toast("沒有蘋果了");return;}
+      if(player.mode==="survival"&&!consume(id,1)){toast("沒有食物了");return;}
       player.health=Math.min(20,player.health+item.food);
       renderHearts();beep(520,0.1,"square",0.05);
-      toast("吃下蘋果，回復血量");scheduleSave();
+      toast("吃下"+(item.name||"食物")+"，回復血量");scheduleSave();
     }
     return;
   }
@@ -1244,7 +1248,7 @@ canvas.addEventListener("touchstart",e=>{
         timer:setTimeout(()=>{
           if(!lookTouch||lookTouch.moved)return;
           lookTouch.holding=true;
-          const sel=ITEM_INFO[hotbar[selSlot]];
+          const sel=ITEM_INFO[hotbar[selSlot]]||(hotbar[selSlot]===B.PUMPKIN?{food:4}:null);
           if(sel&&sel.food)placeBlock(); // long-press eats
           else{touchAction="break";actionTimer=0.24;if(player.mode==="creative")breakBlock();}
         },300)};
@@ -1271,7 +1275,7 @@ const endTouch=e=>{
       clearTimeout(lookTouch.timer);
       const quick=performance.now()-lookTouch.t0<300;
       if(quick&&!lookTouch.moved&&playing){
-        const sel=ITEM_INFO[hotbar[selSlot]];
+        const sel=ITEM_INFO[hotbar[selSlot]]||(hotbar[selSlot]===B.PUMPKIN?{food:4}:null);
         if(!(sel&&sel.food))placeBlock(); // tap places (food needs long-press)
       }
       touchAction=null;
