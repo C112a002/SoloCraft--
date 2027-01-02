@@ -130,6 +130,13 @@
   <button class="tbtn" id="btnMenu">選單</button>
 </div>
 <div id="hotbar" class="hidden"></div>
+<div id="loading" class="hidden" style="position:fixed;inset:0;z-index:30;background:rgba(8,18,28,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff">
+  <div style="font-size:22px;font-weight:700">載入世界中…</div>
+  <div style="width:min(420px,80vw);height:18px;background:rgba(255,255,255,.15);border-radius:9px;overflow:hidden">
+    <div id="loadBar" style="height:100%;width:0%;background:linear-gradient(90deg,#37c24f,#7ee787);transition:width .15s"></div>
+  </div>
+  <div id="loadText" style="font-size:14px;opacity:.85">0%</div>
+</div>
 
 <div id="touchUI" class="hidden">
   <div id="joy"><div id="joyKnob"></div></div>
@@ -173,7 +180,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 × 星雲 合作製作 · v2.4 選單修復，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 × 星雲 合作製作 · v2.5 載入進度條，多人模式開發中</p>
   </div>
 </div>
 
@@ -1699,11 +1706,33 @@ $("btnAch").addEventListener("click",()=>{
 if(typeof setInterval==="function")setInterval(()=>{if(playing)checkAchievements();},5000);
 function startGame(){
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement){const r=el.requestFullscreen();if(r&&r.catch)r.catch(()=>{});}}catch(e){}
-  $("menu").classList.add("hidden");
-  for(const id of["cross","hud","topbtns","hotbar"])$(id).classList.remove("hidden");
-  if(isTouch)$("touchUI").classList.remove("hidden");
-  playing=true;renderMode();
-  if(!isTouch)canvas.requestPointerLock();
+  const load=$("loading");load.classList.remove("hidden");
+  const bar=$("loadBar"),txt=$("loadText");
+  const pcx=Math.floor(player.pos[0]/CH),pcz=Math.floor(player.pos[2]/CH);
+  const jobs=[];
+  for(let cz=pcz-VIEW_R;cz<=pcz+VIEW_R;cz++)for(let cx=pcx-VIEW_R;cx<=pcx+VIEW_R;cx++)jobs.push([cx,cz]);
+  let i=0;
+  const step=()=>{
+    const t0=performance.now();
+    while(i<jobs.length&&performance.now()-t0<24){
+      const[cx,cz]=jobs[i++];
+      if(!chunks.has(ckey(cx,cz))){genChunk(cx,cz);markDirty(cx-1,cz);markDirty(cx+1,cz);markDirty(cx,cz-1);markDirty(cx,cz+1);}
+      if(atlasReady)buildChunkMesh(cx,cz);
+    }
+    const pct=Math.round(i/jobs.length*100);
+    bar.style.width=pct+"%";txt.textContent="生成地形 "+pct+"%（"+i+"/"+jobs.length+" 區塊）";
+    if(i<jobs.length){requestAnimationFrame(step);return;}
+    bar.style.width="100%";txt.textContent="完成";
+    setTimeout(()=>{
+      load.classList.add("hidden");
+      $("menu").classList.add("hidden");
+      for(const id of["cross","hud","topbtns","hotbar"])$(id).classList.remove("hidden");
+      if(isTouch)$("touchUI").classList.remove("hidden");
+      playing=true;renderMode();
+      if(!isTouch)canvas.requestPointerLock();
+    },180);
+  };
+  requestAnimationFrame(step);
 }
 
 // ---------- main loop ----------
