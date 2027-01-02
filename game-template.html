@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.2 私人房房主權威，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.3 真實雲與夜空，多人模式開發中</p>
   </div>
 </div>
 
@@ -1946,29 +1946,81 @@ function initThreeSky(){
     const moon=new THREE.Mesh(new THREE.BoxGeometry(22,22,3),
       new THREE.MeshBasicMaterial({color:0xe8ecf5,fog:false}));
     scene.add(moon);
-    const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.82,fog:false});
+    // realistic soft clouds: layered radial-gradient sprites
+    const cloudCanvas=document.createElement("canvas");cloudCanvas.width=cloudCanvas.height=128;
+    const cctx=cloudCanvas.getContext("2d");
+    const crng=mulberry(777);
+    for(let i=0;i<26;i++){
+      const cx=24+crng()*80,cy=44+crng()*40,r=14+crng()*26;
+      const grad=cctx.createRadialGradient(cx,cy,0,cx,cy,r);
+      grad.addColorStop(0,"rgba(255,255,255,0.55)");
+      grad.addColorStop(0.6,"rgba(245,248,252,0.28)");
+      grad.addColorStop(1,"rgba(240,245,250,0)");
+      cctx.fillStyle=grad;cctx.beginPath();cctx.arc(cx,cy,r,0,7);cctx.fill();
+    }
+    const cloudTex=new THREE.CanvasTexture(cloudCanvas);
+    const cloudMat=new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:0.85,depthWrite:false,fog:false});
     const clouds=new THREE.Group();
     const rng=mulberry(20270101);
-    for(let i=0;i<46;i++){
-      const g=new THREE.Group();
-      const n=3+(rng()*4|0);
-      for(let j=0;j<n;j++){
-        const w=10+rng()*22,d=7+rng()*14;
-        const box=new THREE.Mesh(new THREE.BoxGeometry(w,2.2+rng()*1.6,d),cloudMat);
-        box.position.set((rng()-0.5)*22,(rng()-0.5)*1.6,(rng()-0.5)*14);
-        g.add(box);
-      }
-      g.position.set((rng()-0.5)*520,64+rng()*26,(rng()-0.5)*520);
-      clouds.add(g);
+    for(let i=0;i<60;i++){
+      const sp=new THREE.Sprite(cloudMat);
+      const w=70+rng()*130;
+      sp.scale.set(w,w*0.36,1);
+      sp.position.set((rng()-0.5)*640,86+rng()*46,(rng()-0.5)*640);
+      clouds.add(sp);
     }
     scene.add(clouds);
-    threeSky={renderer,scene,camera,domeMat,sun,moon,clouds,cloudMat};
+    // stars + milky way band
+    const starGeo=new THREE.BufferGeometry();
+    const starPos=[],starCol=[];
+    const srng=mulberry(4242);
+    for(let i=0;i<1600;i++){
+      const th=srng()*Math.PI*2,ph=Math.acos(srng()*0.95);
+      const r=405;
+      let x=r*Math.sin(ph)*Math.cos(th),y=r*Math.cos(ph)+8,z=r*Math.sin(ph)*Math.sin(th);
+      starPos.push(x,y,z);
+      const b=0.45+srng()*0.55;starCol.push(b,b,b*(0.9+srng()*0.1));
+    }
+    for(let i=0;i<2600;i++){ // milky way: dense band along a tilted great circle
+      const t=srng()*Math.PI*2,spread=(srng()+srng()+srng()-1.5)*0.16;
+      const r=402;
+      const x=r*Math.cos(t),z=r*Math.sin(t);
+      const y=r*(Math.sin(t)*0.55+spread);
+      const len=Math.hypot(x,y,z);
+      starPos.push(x/len*r,Math.abs(y/len*r)*0.92+6,z/len*r);
+      const b=0.25+srng()*0.6;starCol.push(b*0.92,b*0.95,b);
+    }
+    starGeo.setAttribute("position",new THREE.Float32BufferAttribute(starPos,3));
+    starGeo.setAttribute("color",new THREE.Float32BufferAttribute(starCol,3));
+    const starMat=new THREE.PointsMaterial({size:1.7,vertexColors:true,transparent:true,opacity:0,depthWrite:false,fog:false,sizeAttenuation:false});
+    scene.add(new THREE.Points(starGeo,starMat));
+    // aurora ribbons
+    const auroraMat=new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,
+      uniforms:{time:{value:0},alpha:{value:0}},
+      vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:"uniform float time;uniform float alpha;varying vec2 vUv;"+
+        "void main(){"+
+        "float wave=sin(vUv.x*22.0+time*0.35)*0.5+sin(vUv.x*47.0-time*0.22)*0.3;"+
+        "float band=smoothstep(0.0,0.35,vUv.y)*smoothstep(1.0,0.45,vUv.y+wave*0.08);"+
+        "float rays=0.55+0.45*sin(vUv.x*160.0+time*0.8+sin(vUv.x*30.0)*3.0);"+
+        "vec3 col=mix(vec3(0.15,0.95,0.45),vec3(0.45,0.3,0.95),vUv.y);"+
+        "gl_FragColor=vec4(col,band*rays*alpha*0.55);}"});
+    const aurora=new THREE.Group();
+    for(let i=0;i<3;i++){
+      const ribbon=new THREE.Mesh(new THREE.PlaneGeometry(760,120,1,1),auroraMat);
+      ribbon.position.set(0,190+i*36,-330+i*40);
+      ribbon.rotation.x=0.35+i*0.12;
+      aurora.add(ribbon);
+    }
+    scene.add(aurora);
+    threeSky={renderer,scene,camera,domeMat,sun,moon,clouds,cloudMat,starMat,auroraMat};
   }catch(e){threeSky=null;}
 }
 initThreeSky();
 function renderThreeSky(now,sky,light){
   if(!threeSky)return false;
-  const{renderer,scene,camera,domeMat,sun,moon,clouds,cloudMat}=threeSky;
+  const{renderer,scene,camera,domeMat,sun,moon,clouds,cloudMat,starMat,auroraMat}=threeSky;
   const w=innerWidth,h=innerHeight;
   if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio()))
     renderer.setSize(w,h,false);
@@ -1985,7 +2037,11 @@ function renderThreeSky(now,sky,light){
   sun.material.color.setRGB(1,0.82+0.13*light,0.45+0.35*light);
   clouds.position.x=((now/1400)%560)-280-(player.pos[0]%560);
   clouds.position.z=-(player.pos[2]%560);
-  cloudMat.opacity=0.35+0.5*light;
+  cloudMat.opacity=0.3+0.55*light;
+  const nightK=Math.max(0,Math.min(1,(0.32-light)/0.32));
+  starMat.opacity=nightK*0.95;
+  auroraMat.uniforms.alpha.value=nightK;
+  auroraMat.uniforms.time.value=now/1000;
   renderer.render(scene,camera);
   return true;
 }
