@@ -16,7 +16,7 @@
   #cross:before{left:10px;top:0;width:2px;height:22px}
   #cross:after{left:0;top:10px;width:22px;height:2px}
   /* HUD */
-  #hud{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:6;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);font-size:14px;line-height:1.5;pointer-events:none}
+  #hud{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:6;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);font-size:14px;line-height:1.5;pointer-events:none;background:rgba(10,25,35,.38);border-radius:10px;padding:6px 10px}
   #hud .title{font-weight:800;font-size:17px;letter-spacing:.5px}
   #hearts{font-size:16px;letter-spacing:2px}
   #toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:7;background:rgba(0,0,0,.55);color:#fff;padding:8px 16px;border-radius:10px;font-size:15px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
@@ -1393,7 +1393,7 @@ addEventListener("resize",resize);resize();
 let dayT=0.32; // 0..1, slow cycle
 function skyColors(){
   const sun=Math.sin(dayT*Math.PI*2-Math.PI/2)*0.5+0.5; // 0 night 1 noon-ish
-  const day=[0.53,0.81,0.92],dusk=[0.98,0.62,0.38],night=[0.05,0.08,0.16];
+  const day=[0.36,0.63,0.88],dusk=[0.98,0.62,0.38],night=[0.05,0.08,0.16];
   let c;
   if(sun>0.55)c=day;
   else if(sun>0.25){const k=(sun-0.25)/0.3;c=dusk.map((v,i)=>v*(1-k)+day[i]*k);}
@@ -1654,7 +1654,7 @@ function initThreeSky(){
       uniforms:{top:{value:new THREE.Color(0x3a7bd5)},horizon:{value:new THREE.Color(0xbfe3f2)}},
       vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
       fragmentShader:"uniform vec3 top;uniform vec3 horizon;varying vec3 vP;"+
-        "void main(){float h=normalize(vP).y;float k=pow(max(h,0.0),0.55);"+
+        "void main(){float h=normalize(vP).y;float k=pow(clamp(h*1.6+0.12,0.0,1.0),0.6);"+
         "gl_FragColor=vec4(mix(horizon,top,k),1.0);}"});
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,14),domeMat));
     const sun=new THREE.Mesh(new THREE.BoxGeometry(34,34,4),
@@ -1691,7 +1691,7 @@ function renderThreeSky(now,sky,light){
   camera.rotation.order="YXZ";
   camera.rotation.y=player.yaw+Math.PI;
   camera.rotation.x=player.pitch;
-  domeMat.uniforms.top.value.setRGB(sky[0]*0.55,sky[1]*0.72,Math.min(1,sky[2]*1.08));
+  domeMat.uniforms.top.value.setRGB(sky[0]*0.45,sky[1]*0.62,Math.min(1,sky[2]*1.02));
   domeMat.uniforms.horizon.value.setRGB(sky[0],sky[1],sky[2]);
   const sunAng=dayT*Math.PI*2-Math.PI/2;
   sun.position.set(Math.cos(sunAng)*380,Math.sin(sunAng)*380,-120);
