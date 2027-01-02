@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.1 多人 P2P 原型，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.2 私人房房主權威，多人模式開發中</p>
   </div>
 </div>
 
@@ -517,6 +517,9 @@ function getB(x,y,z){
 }
 function setB(x,y,z,id,record=true){
   if(y<0||y>=H)return;
+  if(record&&netRole==="guest"&&typeof netSend==="function"){
+    netSend({t:"intent",op:"edit",x,y,z,id,opId:Math.random().toString(36).slice(2)});return;
+  }
   const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
   const c=chunkAt(cx,cz);
   c.data[cidx(x-cx*CH,y,z-cz*CH)]=id;
@@ -525,7 +528,10 @@ function setB(x,y,z,id,record=true){
   const lx=x-cx*CH,lz=z-cz*CH;
   if(lx===0)markDirty(cx-1,cz);if(lx===CH-1)markDirty(cx+1,cz);
   if(lz===0)markDirty(cx,cz-1);if(lz===CH-1)markDirty(cx,cz+1);
-  if(record){edits.set(x+","+y+","+z,id);netSend({t:"edit",x,y,z,id});}
+  if(record){
+    edits.set(x+","+y+","+z,id);
+    if(netRole==="host")netSend({t:"edit",x,y,z,id,seq:++netSeq});
+  }
 }
 function markDirty(cx,cz){const c=chunks.get(ckey(cx,cz));if(c)c.dirty=true;}
 function ensureChunks(px,pz){
@@ -1985,7 +1991,8 @@ function renderThreeSky(now,sky,light){
 }
 
 // ---------- multiplayer P2P prototype (PeerJS public signaling) ----------
-let peer=null;const peerConns=new Map();const remotePlayers=new Map();let netPosTimer=0;
+let peer=null,netRole=null,netSeq=0,netLastSeq=0;const peerConns=new Map();const remotePlayers=new Map();let netPosTimer=0;
+const NET_PROTOCOL=1,NET_REGISTRY=2;
 function netSend(msg){for(const c of peerConns.values())try{c.send(msg);}catch(e){}}
 function remoteVerts(){
   const v=[];const uv=tileUV["工作台側面"]||tileUV["錯誤紋理"];
@@ -2003,7 +2010,22 @@ function remoteVerts(){
 function netHandle(conn,msg){
   if(!msg||!msg.t)return;
   if(msg.t==="hello"){
-    conn.send({t:"world",seed,edits:Object.fromEntries(edits)});
+    if(msg.protocolVersion!==NET_PROTOCOL||msg.registryVersion!==NET_REGISTRY||msg.terrainGenVersion!==4){
+      conn.send({t:"reject",why:"版本不一致：協議 "+msg.protocolVersion+"/"+NET_PROTOCOL+"、registry "+msg.registryVersion+"/"+NET_REGISTRY+"、地形 "+msg.terrainGenVersion+"/4"});
+      return;
+    }
+    conn.send({t:"world",seed,edits:Object.fromEntries(edits),seq:netSeq});
+  }else if(msg.t==="reject"){
+    toast("加入被拒："+msg.why);
+  }else if(msg.t==="intent"&&netRole==="host"){
+    const cur=getB(msg.x,msg.y,msg.z);
+    const rp=remotePlayers.get(conn.peer);
+    const dist=rp?Math.hypot(msg.x-rp.p[0],msg.y-rp.p[1],msg.z-rp.p[2]):0;
+    if(cur===B.BEDROCK||cur===B.WATER||dist>9){conn.send({t:"ack",opId:msg.opId,ok:false});return;}
+    setB(msg.x,msg.y,msg.z,msg.id);
+    conn.send({t:"ack",opId:msg.opId,ok:true,seq:netSeq});
+  }else if(msg.t==="ack"){
+    if(!msg.ok)toast("操作被房主拒絕");
   }else if(msg.t==="world"){
     seed=msg.seed;chunks.clear();edits.clear();
     biomeCache.clear();heightCache.clear();caveCache.clear();caveResultCache.clear();
@@ -2029,11 +2051,11 @@ function netWire(conn){
   peerConns.set(conn.peer,conn);
   conn.on("data",msg=>netHandle(conn,msg));
   conn.on("close",()=>{peerConns.delete(conn.peer);remotePlayers.delete(conn.peer);});
-  conn.on("open",()=>{toast("已連線："+conn.peer.slice(-6));conn.send({t:"hello"});});
+  conn.on("open",()=>{toast("已連線（房主世界）");conn.send({t:"hello",protocolVersion:NET_PROTOCOL,registryVersion:NET_REGISTRY,terrainGenVersion:4,formatVersion:4});});
 }
 $("btnHost").addEventListener("click",()=>{
   if(typeof Peer==="undefined"){toast("多人元件載入失敗，檢查網路");return;}
-  const code=Math.random().toString(36).slice(2,8).toUpperCase();
+  const code=Math.random().toString(36).slice(2,10).toUpperCase();netRole="host";
   peer=new Peer("solocraft-"+code);
   peer.on("open",()=>toast("房間碼："+code+"（告訴朋友輸入加入）"));
   peer.on("connection",netWire);
@@ -2043,8 +2065,8 @@ $("btnJoin").addEventListener("click",()=>{
   if(typeof Peer==="undefined"){toast("多人元件載入失敗，檢查網路");return;}
   const code=(prompt("輸入房間碼")||"").trim().toUpperCase();if(!code)return;
   peer=new Peer();
-  peer.on("open",()=>netWire(peer.connect("solocraft-"+code)));
-  peer.on("error",e=>toast("加入失敗："+e.type));
+  netRole="guest";peer.on("open",()=>netWire(peer.connect("solocraft-"+code)));
+  peer.on("error",e=>toast("加入失敗："+e.type+"（可能是 NAT 打洞失敗，換 Wi-Fi 或請房主換網路）"));
 });
 if(typeof setInterval==="function")setInterval(()=>{
   if(peer&&peerConns.size)netSend({t:"pos",p:player.pos,yaw:player.yaw});
