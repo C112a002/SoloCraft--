@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.5 高畫質體積雲，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.6 平衡調整，多人模式開發中</p>
   </div>
 </div>
 
@@ -1018,7 +1018,7 @@ function placeBlock(){
   const item=ITEM_INFO[id]||(id===B.PUMPKIN?{food:4,name:"南瓜"}:null);
   if(item){
     if(item.food){
-      if(player.health>=20){toast("血量已滿");return;}
+      if(player.health>=20&&player.hunger>=20){toast("血量與飢餓已滿");return;}
       if(player.mode==="survival"&&!consume(id,1)){toast("沒有食物了");return;}
       player.health=Math.min(20,player.health+item.food);player.hunger=Math.min(20,player.hunger+item.food*1.5);
       renderHearts();beep(520,0.1,"square",0.05);
@@ -1098,11 +1098,15 @@ function updateMonsters(dt){
   const sun=Math.sin(dayT*Math.PI*2-Math.PI/2)*0.5+0.5;
   const night=sun<0.22;
   monsterTimer-=dt;
-  if(night&&player.mode==="survival"&&monsters.length<3&&monsterTimer<=0){
+  const firstNight=playSeconds<420;
+  if(night&&!firstNight&&player.mode==="survival"&&monsters.length<3&&monsterTimer<=0){
     monsterTimer=6;
     const ang=Math.random()*Math.PI*2,dist=18+Math.random()*10;
     const x=player.pos[0]+Math.cos(ang)*dist,z=player.pos[2]+Math.sin(ang)*dist;
-    monsters.push({p:[x,terrainH(Math.floor(x),Math.floor(z))+1,z],hp:10,hitCd:0});
+    let nearTorch=false;
+    for(let dx=-6;dx<=6&&!nearTorch;dx++)for(let dy=-3;dy<=3&&!nearTorch;dy++)for(let dz=-6;dz<=6;dz++)
+      if(getB(Math.floor(x)+dx,Math.floor(player.pos[1])+dy,Math.floor(z)+dz)===B.TORCH){nearTorch=true;break;}
+    if(!nearTorch)monsters.push({p:[x,terrainH(Math.floor(x),Math.floor(z))+1,z],hp:10,hitCd:0});
   }
   if(!night&&monsters.length){for(const m of monsters)burst(m.p[0],m.p[1]+1,m.p[2],[0.4,0.8,0.4],14,3,0.6);monsters.length=0;}
   for(let i=monsters.length-1;i>=0;i--){
@@ -1191,8 +1195,10 @@ if(!(currentSlot>=1&&currentSlot<=4))currentSlot=1;
 let playSeconds=0;
 const toolWear={};const TOOL_LIFE={102:60,103:140,106:300};
 function wearTool(){
+  if(player.mode==="creative")return;
   const id=hotbar[selSlot];if(!TOOL_LIFE[id])return;
   toolWear[id]=(toolWear[id]||0)+1;
+  if(toolWear[id]===Math.floor(TOOL_LIFE[id]*0.9))toast(nameOf(id)+" 快壞了");
   if(toolWear[id]>=TOOL_LIFE[id]){toolWear[id]=0;consume(id,1);beep(120,0.2,"square",0.06);toast("工具壞掉了");renderHotbar();}
 }
 function slotKey(n){return"solocraft-save-slot"+n;}
@@ -1752,9 +1758,9 @@ function frame(now){
   if(feetId===B.LADDER&&keys.Space)player.vel[1]=3.2;
   if(playing&&player.mode==="survival"){
     hungerTimer+=dt;
-    if(hungerTimer>18){hungerTimer=0;player.hunger=Math.max(0,player.hunger-1);renderHearts();}
+    if(hungerTimer>45){hungerTimer=0;player.hunger=Math.max(0,player.hunger-1);renderHearts();}
     if(player.hunger>=18&&player.health<20){regenTimer+=dt;if(regenTimer>4){regenTimer=0;player.health=Math.min(20,player.health+1);renderHearts();}}
-    else if(player.hunger<=0){regenTimer+=dt;if(regenTimer>4){regenTimer=0;damage(1);}}
+    else if(player.hunger<=0&&player.health>1){regenTimer+=dt;if(regenTimer>4){regenTimer=0;damage(1);}}
   }
   rebuildMesh();
   dayT=(dayT+dt/420)%1;
