@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.7 平衡定案，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.8 夜空修復，多人模式開發中</p>
   </div>
 </div>
 
@@ -2117,10 +2117,10 @@ function renderThreeSky(now,sky,light){
     volMat.uniforms.time.value=now/1000;
     const sa=dayT*Math.PI*2-Math.PI/2;
     volMat.uniforms.sunDir.value.set(Math.cos(sa),Math.max(0.08,Math.sin(sa)),-0.3).normalize();
-    volMat.uniforms.alpha.value=0.35+0.6*light;
+    volMat.uniforms.alpha.value=0.12+0.78*Math.max(0,Math.min(1,(light-0.32)/0.68));
   }
-  cloudMat.opacity=0.3+0.55*light;
-  const sunH=Math.max(0,Math.min(1,light));
+  const sunH=Math.max(0,Math.min(1,(light-0.32)/0.68));
+  cloudMat.opacity=0.15+0.7*sunH;
   cloudMat.color.setRGB(0.55+0.45*sunH,0.52+0.46*sunH,0.6+0.4*sunH);
   clouds.children.forEach((sp,i)=>{
     const layer=sp.position.y>112?1:0;
@@ -2128,7 +2128,8 @@ function renderThreeSky(now,sky,light){
     if(sp.position.x>340)sp.position.x=-340;
     sp.material=cloudMat;
   });
-  const nightK=Math.max(0,Math.min(1,(0.32-light)/0.32));
+  const sun01=Math.sin(dayT*Math.PI*2-Math.PI/2)*0.5+0.5;
+  const nightK=Math.max(0,Math.min(1,(0.28-sun01)/0.23));
   starMat.opacity=nightK*0.95;
   auroraMat.uniforms.alpha.value=nightK;
   auroraMat.uniforms.time.value=now/1000;
