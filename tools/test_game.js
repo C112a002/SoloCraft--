@@ -194,7 +194,7 @@ const tests = `
   assert('caves carve underground air ('+caveAir+')', caveAir>200);
   const biomeSet=new Set();for(let x=-600;x<600;x+=24)for(let z=-600;z<600;z+=24)biomeSet.add(biomeAt(x,z));
   assert('multiple biomes exist', biomeSet.size>=4);
-  assert('new blocks registered', BLOCK_INFO[B.COBBLE]&&BLOCK_INFO[B.IRON_ORE]&&BLOCK_REGISTRY[30].drop===105);
+  assert('new blocks registered', BLOCK_INFO[B.COBBLE]&&BLOCK_INFO[B.IRON_ORE]&&BLOCK_REGISTRY[30].needsTool===true&&BLOCK_INFO[B.FURNACE]);
   console.log(out.join('\\n'));
 })().catch(e => { console.error('TEST ERROR', e); process.exitCode = 1; });
 `;
