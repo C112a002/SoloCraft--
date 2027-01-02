@@ -245,8 +245,8 @@ const BLOCK_REGISTRY={
   20:{solid:true,mineable:true},21:{solid:false,mineable:true,light:1},
   22:{solid:true,mineable:true},23:{solid:true,mineable:true},
   24:{solid:true,mineable:true},25:{solid:true,mineable:true},
-  26:{solid:true,mineable:true},27:{solid:true,mineable:true},
-  28:{solid:true,mineable:true},29:{solid:true,mineable:true},
+  26:{solid:true,mineable:true},27:{solid:true,mineable:true,friction:0.12},
+  28:{solid:true,mineable:true,damage:1},29:{solid:true,mineable:true},
   30:{solid:true,mineable:true,drop:105,needsTool:true}
 };
 function nameOf(id){return (BLOCK_INFO[id]||ITEM_INFO[id]||{}).name||"未知";}
@@ -1455,7 +1455,7 @@ function dropVerts(now){
   }
   return v;
 }
-let lastT=performance.now(),fallStart=null,hudTimer=0;
+let lastT=performance.now(),fallStart=null,hudTimer=0,cactusTimer=0;
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
@@ -1482,7 +1482,14 @@ function frame(now){
     const wishX=(-sy)*fwd+cy*str, wishZ=(-cy)*fwd+(-sy)*str;
     const swimming=inWater()&&!player.fly;
     const speed=player.fly?11:keys.Crouch?2.1:(keys.ShiftLeft||keys.ShiftRight)?7.4:4.6;
-    const accel=player.onGround||player.fly?14:3.2;
+    const groundId=getB(Math.floor(player.pos[0]),Math.floor(player.pos[1]-0.5),Math.floor(player.pos[2]));
+    const onIce=player.onGround&&groundId===B.ICE;
+    const accel=player.fly?14:onIce?1.6:player.onGround?14:3.2;
+    if(player.mode==="survival"){
+      const feet=getB(Math.floor(player.pos[0]),Math.floor(player.pos[1]+0.4),Math.floor(player.pos[2]));
+      cactusTimer-=dt;
+      if((feet===B.CACTUS||groundId===B.CACTUS)&&cactusTimer<=0){damage(1);cactusTimer=0.6;}
+    }
     player.vel[0]+=(wishX*speed*(swimming?0.55:1)-player.vel[0])*Math.min(1,accel*dt);
     player.vel[2]+=(wishZ*speed*(swimming?0.55:1)-player.vel[2])*Math.min(1,accel*dt);
     if(player.fly){
