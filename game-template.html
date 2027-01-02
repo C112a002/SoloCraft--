@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.3 真實雲與夜空，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.4 THREE.Sky 真實天空，多人模式開發中</p>
   </div>
 </div>
 
@@ -201,6 +201,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/objects/Sky.js"></script>
 <script>
 "use strict";
 const ASSETS = __ASSETS__;
@@ -1932,20 +1933,37 @@ function initThreeSky(){
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
     const scene=new THREE.Scene();
     const camera=new THREE.PerspectiveCamera(settings.fov,innerWidth/innerHeight,0.1,600);
-    const domeMat=new THREE.ShaderMaterial({
-      side:THREE.BackSide,depthWrite:false,fog:false,
-      uniforms:{top:{value:new THREE.Color(0x3a7bd5)},horizon:{value:new THREE.Color(0xbfe3f2)}},
-      vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-      fragmentShader:"uniform vec3 top;uniform vec3 horizon;varying vec3 vP;"+
-        "void main(){float h=normalize(vP).y;float k=pow(clamp(h*1.6+0.12,0.0,1.0),0.6);"+
-        "gl_FragColor=vec4(mix(horizon,top,k),1.0);}"});
-    scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,14),domeMat));
+    let domeMat=null,skyObj=null;
+    if(THREE.Sky){
+      skyObj=new THREE.Sky();
+      skyObj.scale.setScalar(900);
+      const u=skyObj.material.uniforms;
+      u.turbidity.value=6;u.rayleigh.value=1.8;
+      u.mieCoefficient.value=0.006;u.mieDirectionalG.value=0.85;
+      scene.add(skyObj);
+    }else{
+      domeMat=new THREE.ShaderMaterial({
+        side:THREE.BackSide,depthWrite:false,fog:false,
+        uniforms:{top:{value:new THREE.Color(0x3a7bd5)},horizon:{value:new THREE.Color(0xbfe3f2)}},
+        vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+        fragmentShader:"uniform vec3 top;uniform vec3 horizon;varying vec3 vP;"+
+          "void main(){float h=normalize(vP).y;float k=pow(clamp(h*1.6+0.12,0.0,1.0),0.6);"+
+          "gl_FragColor=vec4(mix(horizon,top,k),1.0);}"});
+      scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,14),domeMat));
+    }
     const sun=new THREE.Mesh(new THREE.BoxGeometry(34,34,4),
       new THREE.MeshBasicMaterial({color:0xfff2b0,fog:false}));
     scene.add(sun);
     const moon=new THREE.Mesh(new THREE.BoxGeometry(22,22,3),
       new THREE.MeshBasicMaterial({color:0xe8ecf5,fog:false}));
     scene.add(moon);
+    const haloCanvas=document.createElement("canvas");haloCanvas.width=haloCanvas.height=128;
+    const hctx=haloCanvas.getContext("2d");
+    const hg=hctx.createRadialGradient(64,64,8,64,64,64);
+    hg.addColorStop(0,"rgba(230,238,255,0.85)");hg.addColorStop(0.35,"rgba(200,215,245,0.28)");hg.addColorStop(1,"rgba(190,205,240,0)");
+    hctx.fillStyle=hg;hctx.fillRect(0,0,128,128);
+    const moonHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(haloCanvas),transparent:true,depthWrite:false,fog:false}));
+    moonHalo.scale.set(120,120,1);scene.add(moonHalo);
     // realistic soft clouds: layered radial-gradient sprites
     const cloudCanvas=document.createElement("canvas");cloudCanvas.width=cloudCanvas.height=128;
     const cctx=cloudCanvas.getContext("2d");
@@ -2014,13 +2032,13 @@ function initThreeSky(){
       aurora.add(ribbon);
     }
     scene.add(aurora);
-    threeSky={renderer,scene,camera,domeMat,sun,moon,clouds,cloudMat,starMat,auroraMat};
+    threeSky={renderer,scene,camera,domeMat,skyObj,sun,moon,moonHalo,clouds,cloudMat,starMat,auroraMat};
   }catch(e){threeSky=null;}
 }
 initThreeSky();
 function renderThreeSky(now,sky,light){
   if(!threeSky)return false;
-  const{renderer,scene,camera,domeMat,sun,moon,clouds,cloudMat,starMat,auroraMat}=threeSky;
+  const{renderer,scene,camera,domeMat,skyObj,sun,moon,moonHalo,clouds,cloudMat,starMat,auroraMat}=threeSky;
   const w=innerWidth,h=innerHeight;
   if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio()))
     renderer.setSize(w,h,false);
@@ -2029,15 +2047,34 @@ function renderThreeSky(now,sky,light){
   camera.rotation.order="YXZ";
   camera.rotation.y=player.yaw+Math.PI;
   camera.rotation.x=player.pitch;
-  domeMat.uniforms.top.value.setRGB(sky[0]*0.45,sky[1]*0.62,Math.min(1,sky[2]*1.02));
-  domeMat.uniforms.horizon.value.setRGB(sky[0],sky[1],sky[2]);
+  if(skyObj){
+    const sunAng2=dayT*Math.PI*2-Math.PI/2;
+    const elev=Math.sin(sunAng2)*55;
+    const phi=THREE.MathUtils.degToRad(90-elev);
+    const theta=THREE.MathUtils.degToRad(135+Math.cos(sunAng2)*40);
+    const sunVec=new THREE.Vector3().setFromSphericalCoords(1,phi,theta);
+    skyObj.material.uniforms.sunPosition.value.copy(sunVec);
+    skyObj.material.uniforms.rayleigh.value=elev<8?3.2:1.8;
+  }else if(domeMat){
+    domeMat.uniforms.top.value.setRGB(sky[0]*0.45,sky[1]*0.62,Math.min(1,sky[2]*1.02));
+    domeMat.uniforms.horizon.value.setRGB(sky[0],sky[1],sky[2]);
+  }
   const sunAng=dayT*Math.PI*2-Math.PI/2;
   sun.position.set(Math.cos(sunAng)*380,Math.sin(sunAng)*380,-120);
   moon.position.set(-Math.cos(sunAng)*380,-Math.sin(sunAng)*380,-120);
+  moonHalo.position.copy(moon.position);
   sun.material.color.setRGB(1,0.82+0.13*light,0.45+0.35*light);
   clouds.position.x=((now/1400)%560)-280-(player.pos[0]%560);
   clouds.position.z=-(player.pos[2]%560);
   cloudMat.opacity=0.3+0.55*light;
+  const sunH=Math.max(0,Math.min(1,light));
+  cloudMat.color.setRGB(0.55+0.45*sunH,0.52+0.46*sunH,0.6+0.4*sunH);
+  clouds.children.forEach((sp,i)=>{
+    const layer=sp.position.y>112?1:0;
+    sp.position.x+= (layer?0.011:0.0045);
+    if(sp.position.x>340)sp.position.x=-340;
+    sp.material=cloudMat;
+  });
   const nightK=Math.max(0,Math.min(1,(0.32-light)/0.32));
   starMat.opacity=nightK*0.95;
   auroraMat.uniforms.alpha.value=nightK;
