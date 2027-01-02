@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.6 平衡調整，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.7 平衡定案，多人模式開發中</p>
   </div>
 </div>
 
@@ -966,7 +966,7 @@ function completeBreak(hit){
       const dropId=hit.id===B.COAL_ORE?ITEM.COAL:hit.id===B.STONE?B.COBBLE:hit.id;
       spawnDrop(dropId,hit.x+0.5,hit.y+0.6,hit.z+0.5);
     }
-    if(hit.id===B.GRASS&&Math.random()<0.22)spawnDrop(ITEM.WHEAT,hit.x+0.5,hit.y+0.6,hit.z+0.5);
+    if(hit.id===B.GRASS&&Math.random()<0.12)spawnDrop(ITEM.WHEAT,hit.x+0.5,hit.y+0.6,hit.z+0.5);
     wearTool();
     if(hit.id===B.LEAVES){
       leavesSinceApple++;
@@ -1759,7 +1759,7 @@ function frame(now){
   if(playing&&player.mode==="survival"){
     hungerTimer+=dt;
     if(hungerTimer>45){hungerTimer=0;player.hunger=Math.max(0,player.hunger-1);renderHearts();}
-    if(player.hunger>=18&&player.health<20){regenTimer+=dt;if(regenTimer>4){regenTimer=0;player.health=Math.min(20,player.health+1);renderHearts();}}
+    if(player.hunger>=14&&player.health<20){regenTimer+=dt;if(regenTimer>4){regenTimer=0;player.health=Math.min(20,player.health+1);renderHearts();}}
     else if(player.hunger<=0&&player.health>1){regenTimer+=dt;if(regenTimer>4){regenTimer=0;damage(1);}}
   }
   rebuildMesh();
