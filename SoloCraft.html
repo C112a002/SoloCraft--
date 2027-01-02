@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v2.0 光影與3D手持，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v2.1 時間驗收參數，多人模式開發中</p>
   </div>
 </div>
 
@@ -1681,6 +1681,9 @@ function resize(){
 addEventListener("resize",resize);resize();
 
 let dayT=0.32; // 0..1, slow cycle
+const TIME_PARAM=new URLSearchParams(location.search).get("time");
+const TIME_FIX={sunrise:0.03,noon:0.25,dusk:0.52,midnight:0.75}[TIME_PARAM];
+if(TIME_FIX!==undefined)dayT=TIME_FIX;
 function skyColors(){
   const sun=Math.sin(dayT*Math.PI*2-Math.PI/2)*0.5+0.5; // 0 night 1 noon-ish
   const day=[0.36,0.63,0.88],dusk=[0.98,0.62,0.38],night=[0.05,0.08,0.16];
@@ -1784,7 +1787,7 @@ function frame(now){
     else if(player.hunger<=0&&player.health>1){regenTimer+=dt;if(regenTimer>4){regenTimer=0;damage(1);}}
   }
   rebuildMesh();
-  dayT=(dayT+dt/420)%1;
+  if(TIME_FIX===undefined)dayT=(dayT+dt/420)%1;
   let{sky,light}=skyColors();
   { // torch glow near player
     const px=Math.floor(player.pos[0]),py=Math.floor(player.pos[1]),pz=Math.floor(player.pos[2]);
