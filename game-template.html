@@ -319,13 +319,16 @@ function terrainH(x,z){
   if(heightCache.size>30000)heightCache.clear();
   heightCache.set(key,out);return out;
 }
+function smoothstep(a,b,v){const k=Math.max(0,Math.min(1,(v-a)/(b-a)));return k*k*(3-2*k);}
 function terrainHRaw(x,z){
   const dSpawn=Math.hypot(x-32,z-32);
-  const biome=biomeAt(x,z);
   let amp=0.35+0.65*Math.min(1,dSpawn/40);
-  if(biome==="mountain")amp*=1.9;
-  if(biome==="desert")amp*=0.55;
-  const n=vnoise(x,z,26,1)*0.72+vnoise(x,z,9,2)*0.28;
+  // continuous biome blending: no cliff walls at biome borders
+  const mountainK=smoothstep(0.56,0.8,vnoise(x,z,110,23));
+  const desertK=smoothstep(0.55,0.72,vnoise(x,z,90,21))*(1-smoothstep(0.38,0.52,vnoise(x,z,70,22)));
+  amp*=1+0.95*mountainK;
+  amp*=1-0.45*desertK;
+  const n=vnoise(x,z,30,1)*0.78+vnoise(x,z,13,2)*0.22;
   let h=Math.floor(9+n*15*amp+amp*2);
   return Math.max(4,Math.min(H-8,h));
 }
@@ -1028,7 +1031,7 @@ function saveGame(){
   try{
     localStorage.setItem(SAVE_KEY,JSON.stringify({
       seed,edits:Object.fromEntries(edits),pos:player.pos,yaw:player.yaw,pitch:player.pitch,
-      formatVersion:4,terrainGenVersion:2,savedAt:Date.now(),
+      formatVersion:4,terrainGenVersion:3,savedAt:Date.now(),
       mode:player.mode,inventory,coal,coalCollected,leavesSinceApple,hotbar,health:player.health,
     }));
   }catch(e){}
