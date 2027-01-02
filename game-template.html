@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v2.1 時間驗收參數，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v2.2 背包100格與16像素紋理，多人模式開發中</p>
   </div>
 </div>
 
@@ -575,12 +575,23 @@ const VS=`attribute vec3 p;attribute vec2 uv;attribute float sh;attribute float 
 uniform mat4 mvp;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;
 void main(){vUv=uv;vSh=sh;vAl=al;vCol=col;vec4 wp=mvp*vec4(p,1.0);vDist=-wp.z;gl_Position=wp;}`;
 const FS=`precision mediump float;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;
-uniform sampler2D tex;uniform vec3 fogColor;uniform float dayLight;uniform vec3 sunTint;
-void main(){vec4 c=texture2D(tex,vUv);if(c.a<0.05)discard;
-vec3 col=c.rgb*vCol*vSh*dayLight*sunTint;
+uniform sampler2D tex;uniform vec3 fogColor;uniform float dayLight;uniform vec3 sunTint;uniform float uTime;
+void main(){
+vec3 col;
+if(vAl<0.9){ // rendered water: animated waves + fresnel-ish sparkle, no texture
+  float w1=sin(vUv.x*220.0+uTime*1.7)*sin(vUv.y*190.0-uTime*1.3);
+  float w2=sin((vUv.x+vUv.y)*320.0-uTime*2.6);
+  float sparkle=smoothstep(0.75,0.98,w1*0.6+w2*0.4);
+  vec3 deep=vec3(0.05,0.28,0.55),shallow=vec3(0.15,0.55,0.85);
+  col=mix(deep,shallow,0.5+0.5*w1)*vSh*dayLight*sunTint;
+  col+=sparkle*0.35*dayLight;
+}else{
+  vec4 c=texture2D(tex,vUv);if(c.a<0.05)discard;
+  col=c.rgb*vCol*vSh*dayLight*sunTint;
+}
 col=pow(col,vec3(0.92));
 float f=smoothstep(34.0,68.0,vDist);
-gl_FragColor=vec4(mix(col,fogColor,f),c.a*vAl);}`;
+gl_FragColor=vec4(mix(col,fogColor,f),vAl<0.9?0.78:vAl);}`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s;}
 const prog=gl.createProgram();
@@ -590,11 +601,11 @@ gl.linkProgram(prog);gl.useProgram(prog);
 const aP=gl.getAttribLocation(prog,"p"),aUv=gl.getAttribLocation(prog,"uv"),
       aSh=gl.getAttribLocation(prog,"sh"),aAl=gl.getAttribLocation(prog,"al"),aCol=gl.getAttribLocation(prog,"col");
 const uMvp=gl.getUniformLocation(prog,"mvp"),uFog=gl.getUniformLocation(prog,"fogColor"),
-      uDay=gl.getUniformLocation(prog,"dayLight"),uTint=gl.getUniformLocation(prog,"sunTint");
+      uDay=gl.getUniformLocation(prog,"dayLight"),uTint=gl.getUniformLocation(prog,"sunTint"),uTime=gl.getUniformLocation(prog,"uTime");
 
 // texture atlas
 const TILE_NAMES=[...new Set([...Object.values(BLOCK_INFO).flatMap(i=>[i.tex,i.top,i.side,i.bottom].filter(Boolean)),...Object.values(ITEM_INFO).map(i=>i.tex)])];
-const ATLAS_COLS=8,TILE=108;
+const ATLAS_COLS=8,TILE=128;
 const atlasRows=Math.ceil(TILE_NAMES.length/ATLAS_COLS);
 const tileUV={};
 let atlasReady=false;
@@ -880,9 +891,9 @@ function countOf(id){
 }
 function give(id,n){
   n=n||1;
-  if(id===ITEM.COAL){coal+=n;coalCollected+=n;}
-  else if(BLOCK_INFO[id]&&BLOCK_INFO[id].drop==="coal"){coal+=n;coalCollected+=n;}
-  else inventory[id]=(inventory[id]||0)+n;
+  if(id===ITEM.COAL){coal=Math.min(999,coal+n);coalCollected+=n;}
+  else if(BLOCK_INFO[id]&&BLOCK_INFO[id].drop==="coal"){coal=Math.min(999,coal+n);coalCollected+=n;}
+  else inventory[id]=Math.min(999,(inventory[id]||0)+n);
   renderHotbar();renderGoal();
 }
 function consume(id,n){
@@ -1338,8 +1349,17 @@ function renderInventory(){
     });
     grid.appendChild(d);
   };
-  for(const id of PLACEABLE)addItem(id);
-  for(const id of[ITEM.COAL,ITEM.IRON,ITEM.STICK,ITEM.WOOD_PICK,ITEM.STONE_PICK,ITEM.IRON_PICK,ITEM.APPLE,ITEM.BREAD,ITEM.WHEAT,ITEM.MEAT])addItem(id);
+  const allIds=[...PLACEABLE,ITEM.COAL,ITEM.IRON,ITEM.STICK,ITEM.WOOD_PICK,ITEM.STONE_PICK,ITEM.IRON_PICK,ITEM.APPLE,ITEM.BREAD,ITEM.WHEAT,ITEM.MEAT];
+  const owned=allIds.filter(id=>player.mode==="creative"||countOf(id)>0);
+  owned.slice(0,100).forEach(addItem);
+  for(let i=owned.length;i<100;i++){
+    const d=document.createElement("div");d.className="invItem empty";
+    d.innerHTML=`<div style="opacity:.35">空</div>`;grid.appendChild(d);
+  }
+  const cap=document.createElement("div");
+  cap.style.cssText="grid-column:1/-1;opacity:.75;font-size:13px";
+  cap.textContent=`背包 ${owned.length}/100 格 · 每格最多 999`;
+  grid.appendChild(cap);
   renderCrafting();
 }
 function renderCrafting(){
@@ -1707,6 +1727,7 @@ function drawBuffer(buf,count,mvp,sky,light){
   gl.uniform1f(uDay,light);
   const warm=Math.max(0,1-Math.abs(light-0.55)*2.2);
   gl.uniform3f(uTint,1+warm*0.22,1-warm*0.05,1-warm*0.28);
+  gl.uniform1f(uTime,performance.now()/1000);
   gl.drawArrays(gl.TRIANGLES,0,count);
 }
 // selection outline + particles share a dynamic buffer
