@@ -111,6 +111,9 @@
       <input type="range" id="setFov" min="60" max="100" step="1">
     </label>
     <label class="setrow">音效 <input type="checkbox" id="setSound"></label>
+    <label class="setrow">自動存檔
+      <select id="setAutosave"><option value="30">30 秒</option><option value="60">1 分鐘</option><option value="0">手動</option></select>
+    </label>
     <label class="setrow">目標提示 <input type="checkbox" id="setHints"></label>
     <button class="bigbtn" id="btnSettingsReset" style="background:#5a6b7a">恢復預設</button>
     <button class="bigbtn" id="btnSettingsClose">完成</button>
@@ -137,6 +140,12 @@
     <h1>SoloCraft <span class="sub">索洛工藝</span></h1>
     <p>網頁 3D 方塊世界：探索、挖掘、建造，還有炸彈、核彈、黑洞炸彈與虛空炸彈。世界會自動存在這台裝置的瀏覽器裡。</p>
     <button class="bigbtn" id="btnPlay">進入世界</button>
+    <div id="slotRow" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0"></div>
+    <div class="rowbtns">
+      <button class="bigbtn" id="btnExport">匯出世界</button>
+      <button class="bigbtn" id="btnImport">匯入世界</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    </div>
     <div class="rowbtns">
       <button class="bigbtn" id="btnSettings2">設定</button>
       <button class="bigbtn" id="btnNew">新世界</button>
@@ -1045,11 +1054,21 @@ function updateFuses(dt){
 
 // ---------- save / load ----------
 const SAVE_KEY="solocraft-save-v1";
-let saveTimer=null;
-function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(saveGame,700);}
+let currentSlot=+(localStorage.getItem("solocraft-slot")||1);
+if(!(currentSlot>=1&&currentSlot<=4))currentSlot=1;
+let playSeconds=0;
+function slotKey(n){return"solocraft-save-slot"+n;}
+let saveTimer=null,lastSaveAt=0;
+function scheduleSave(){
+  const interval=settings.autosave??30;
+  if(!interval)return;
+  clearTimeout(saveTimer);
+  const wait=Math.max(700,lastSaveAt+interval*1000-Date.now());
+  saveTimer=setTimeout(saveGame,Math.min(wait,interval*1000));
+}
 function saveGame(){
   try{
-    localStorage.setItem(SAVE_KEY,JSON.stringify({
+    lastSaveAt=Date.now();localStorage.setItem(slotKey(currentSlot),JSON.stringify({name:"世界 "+currentSlot,playSeconds,
       seed,edits:Object.fromEntries(edits),pos:player.pos,yaw:player.yaw,pitch:player.pitch,
       formatVersion:4,terrainGenVersion:4,savedAt:Date.now(),
       mode:player.mode,inventory,coal,coalCollected,leavesSinceApple,hotbar,health:player.health,
@@ -1058,7 +1077,10 @@ function saveGame(){
 }
 function loadGame(){
   try{
-    const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
+    let raw=localStorage.getItem(slotKey(currentSlot));
+    if(!raw&&currentSlot===1){raw=localStorage.getItem(SAVE_KEY);
+      if(raw)localStorage.setItem(slotKey(1),raw);}
+    if(!raw)return false;
     const s=JSON.parse(raw);
     seed=s.seed;
     chunks.clear();edits.clear();biomeCache.clear();heightCache.clear();caveCache.clear();caveResultCache.clear();
@@ -1084,7 +1106,7 @@ function loadGame(){
     player.pos=s.pos;player.yaw=s.yaw;player.pitch=s.pitch;
     player.mode=s.mode||"creative";inventory=s.inventory||{};coal=s.coal||0;
     if(Array.isArray(s.hotbar)&&s.hotbar.length===9)hotbar=s.hotbar;
-    player.health=s.health??20;coalCollected=s.coalCollected||0;leavesSinceApple=s.leavesSinceApple||0;
+    player.health=s.health??20;playSeconds=s.playSeconds||0;coalCollected=s.coalCollected||0;leavesSinceApple=s.leavesSinceApple||0;
     ensureChunks(player.pos[0],player.pos[2]);
     return true;
   }catch(e){return false;}
@@ -1389,7 +1411,7 @@ $("btnNew").addEventListener("click",()=>{
     return;
   }
   newWorldArm=false;$("btnNew").textContent="新世界";
-  localStorage.removeItem(SAVE_KEY);
+  localStorage.removeItem(slotKey(currentSlot));playSeconds=0;
   generateWorld((Math.random()*1e9)|0);
   inventory={};coal=0;coalCollected=0;leavesSinceApple=0;drops=[];craftGrid=[0,0,0,0];fuses.clear();blackholes.length=0;particles=[];
   resetPlayer();meshDirty=true;renderMode();saveGame();
