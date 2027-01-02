@@ -180,7 +180,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 × 星雲 合作製作 · v2.8 程序水強化，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 × 星雲 合作製作 · v2.9 水波浪與 Fresnel，多人模式開發中</p>
   </div>
 </div>
 
@@ -582,7 +582,7 @@ const VS=`attribute vec3 p;attribute vec2 uv;attribute float sh;attribute float 
 uniform mat4 mvp;uniform float uTime;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;varying vec3 vPos;
 void main(){vUv=uv;vSh=sh;vAl=al;vCol=col;vPos=p;
 vec3 pp=p;
-if(al<0.9)pp.y+=sin(p.x*1.6+uTime*2.6)*0.06+cos(p.z*1.3-uTime*2.1)*0.06;
+if(al<0.9){float wave=sin(p.x*1.1+uTime*1.8)*0.045+sin(p.z*0.9-uTime*1.5)*0.045+sin((p.x+p.z)*0.55+uTime*0.9)*0.03;pp.y+=wave;}
 vec4 wp=mvp*vec4(pp,1.0);vDist=-wp.z;gl_Position=wp;}`;
 const FS=`precision highp float;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;varying vec3 vPos;
 uniform sampler2D tex;uniform vec3 fogColor;uniform float dayLight;uniform vec3 sunTint;uniform float uTime;
@@ -591,16 +591,16 @@ void main(){
 vec3 col;
 if(vAl<0.9){ // rendered water: fresnel + sky-following color + procedural normal, no texture
   vec3 viewDir=normalize(camPos-vPos);
-  float fres=pow(1.0-max(viewDir.y,0.0),2.2);
-  float w1=sin(vPos.x*2.6+uTime*2.6+vPos.z*0.8)*sin(vPos.z*2.2-uTime*2.0);
-  float w2=sin((vPos.x*1.3+vPos.z)*4.6-uTime*4.2);
-  vec3 nrm=normalize(vec3(w1*0.38,1.0,w2*0.38));
+  float w1=sin(vPos.x*1.3+uTime*1.4+vPos.z*0.5)*sin(vPos.z*1.1-uTime*1.1);
+  float w2=sin((vPos.x*0.7+vPos.z*0.9)*2.0-uTime*1.8)+0.5*sin((vPos.x-vPos.z)*1.4+uTime*1.2);
+  vec3 nrm=normalize(vec3(w1*0.28,1.0,w2*0.22));
+  float fres=pow(1.0-max(dot(viewDir,nrm),0.0),3.5);
   float ndl=max(dot(nrm,normalize(vec3(0.4,0.8,0.3))),0.0);
   float sparkle=smoothstep(0.55,0.95,w1*0.6+w2*0.4);
   vec3 deep=vec3(0.03,0.20,0.42),shallow=vec3(0.12,0.52,0.62);
   vec3 base=mix(deep,shallow,0.35+0.4*ndl);
   vec3 skyRef=fogColor*1.15;
-  col=mix(base,skyRef,clamp(fres*0.85+0.08,0.0,0.92))*vSh*dayLight*sunTint;
+  col=mix(base,skyRef,clamp(fres*1.1,0.15,0.95))*vSh*dayLight*sunTint;
   col+=sparkle*(0.30+0.55*fres)*dayLight;
 }else{
   vec4 c=texture2D(tex,vUv);if(c.a<0.05)discard;
