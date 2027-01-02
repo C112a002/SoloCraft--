@@ -1627,7 +1627,7 @@ $("btnAch").addEventListener("click",()=>{
   const got=checkAchievements();
   toast(ACHIEVEMENTS.map(([id,name])=>(got[id]?"✔ ":"○ ")+name).join("　"));
 });
-setInterval(()=>{if(playing)checkAchievements();},5000);
+if(typeof setInterval==="function")setInterval(()=>{if(playing)checkAchievements();},5000);
 function startGame(){
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement){const r=el.requestFullscreen();if(r&&r.catch)r.catch(()=>{});}}catch(e){}
   $("menu").classList.add("hidden");
