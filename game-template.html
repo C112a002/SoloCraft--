@@ -155,6 +155,7 @@
       <button class="bigbtn" id="btnMode2">模式：創造</button>
       <button class="bigbtn" id="btnAch">成就</button>
       <button class="bigbtn" id="btnHost">開房間</button>
+      <input id="roomCode" placeholder="輸入房間碼" maxlength="8" style="text-transform:uppercase;text-align:center;padding:10px;border-radius:10px;border:1px solid #888;font-size:16px;width:min(320px,80vw)">
       <button class="bigbtn" id="btnJoin">加入房間</button>
     </div>
     <div class="keys">
@@ -173,7 +174,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.8 夜空修復，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.9 房間碼輸入框，多人模式開發中</p>
   </div>
 </div>
 
@@ -2210,7 +2211,7 @@ $("btnHost").addEventListener("click",()=>{
 });
 $("btnJoin").addEventListener("click",()=>{
   if(typeof Peer==="undefined"){toast("多人元件載入失敗，檢查網路");return;}
-  const code=(prompt("輸入房間碼")||"").trim().toUpperCase();if(!code)return;
+  const code=($("roomCode").value||"").trim().toUpperCase();if(!code){toast("先輸入房間碼");return;}
   peer=new Peer();
   netRole="guest";peer.on("open",()=>netWire(peer.connect("solocraft-"+code)));
   peer.on("error",e=>toast("加入失敗："+e.type+"（可能是 NAT 打洞失敗，換 Wi-Fi 或請房主換網路）"));
