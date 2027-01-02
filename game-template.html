@@ -60,7 +60,7 @@
   #breakBar{position:fixed;left:50%;top:calc(50% + 30px);transform:translateX(-50%);width:170px;height:16px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.6);border-radius:6px;z-index:6;overflow:hidden}
   #breakFill{height:100%;width:0%;background:#ffd94d}
   #craftWrap{display:flex;gap:14px;align-items:center;margin:12px 0;flex-wrap:wrap}
-  #craftGrid{display:grid;grid-template-columns:repeat(2,58px);gap:6px}
+  #craftGrid{display:grid;grid-template-columns:repeat(3,58px);gap:6px}
   .craftSlot{width:58px;height:58px;border:3px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;cursor:pointer}
   .craftSlot img{width:44px;height:44px;image-rendering:pixelated}
   #craftArrow{font-size:26px;font-weight:800}
@@ -153,6 +153,7 @@
       <button class="bigbtn" id="btnSettings2">設定</button>
       <button class="bigbtn" id="btnNew">新世界</button>
       <button class="bigbtn" id="btnMode2">模式：創造</button>
+      <button class="bigbtn" id="btnAch">成就</button>
     </div>
     <div class="keys">
       <b>W A S D</b><span>移動（手機：左邊搖桿）</span>
@@ -170,7 +171,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.9 UI 與手感，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.0 內容擴充，多人模式開發中</p>
   </div>
 </div>
 
@@ -181,7 +182,7 @@
     <div id="invGrid"></div>
     <details style="margin-top:12px;text-align:left"><summary style="cursor:pointer;font-weight:700">配方圖鑑（自己查）</summary>
     <p style="line-height:1.9;margin:8px 0 0">原木 → 木板×4<br>木板×2 → 木棍×4<br>木板×2＋木棍×2 → 木鎬<br>石頭或圓石×2＋木棍×2 → 石鎬<br>鐵錠×2＋木棍×2 → 鐵鎬<br>煤炭＋木棍 → 火把×4<br>木板×4 → 工作台<br>煤炭×2＋碎石×2 → 炸彈<br>圓石×2 → 石磚×2<br>沙子×2 → 砂岩<br>黏土×2 → 磚塊</p></details>
-    <h1 style="font-size:20px;margin-top:18px">2×2 合成</h1>
+    <h1 style="font-size:20px;margin-top:18px">3×3 合成</h1>
     <p style="font-size:13px">點下方材料放進合成格，點結果完成合成。原木→木板→木棍→木鎬，一路挖到煤炭做火把。</p>
     <div id="craftWrap">
       <div id="craftGrid"></div>
@@ -190,6 +191,7 @@
     </div>
     <div id="craftMats" style="display:flex;gap:6px;flex-wrap:wrap"></div>
     <button class="tbtn" id="btnCraftAll" style="margin:6px 0">合成全部</button>
+    <button class="tbtn" id="btnSmelt" style="margin:6px 0">熔爐煉鐵（鐵礦石＋煤炭 → 鐵錠 ×2）</button>
     <div id="recipeList"></div>
     <button class="bigbtn" id="btnInvClose">關閉</button>
   </div>
@@ -200,7 +202,7 @@
 "use strict";
 const ASSETS = __ASSETS__;
 // ---------- blocks ----------
-const B={AIR:0,GRASS:1,DIRT:2,STONE:3,GRAVEL:4,SAND:5,BEDROCK:6,LOG:7,LEAVES:8,PLANKS:9,GLASS:10,COAL_ORE:11,BRICK:12,SNOW:13,WATER:14,BOMB:15,NUKE:16,BLACKHOLE:17,VOID:18,ERROR:19,TABLE:20,TORCH:21,COBBLE:22,MOSSY:23,STONEBRICK:24,SANDSTONE:25,CLAY:26,ICE:27,CACTUS:28,PUMPKIN:29,IRON_ORE:30};
+const B={AIR:0,GRASS:1,DIRT:2,STONE:3,GRAVEL:4,SAND:5,BEDROCK:6,LOG:7,LEAVES:8,PLANKS:9,GLASS:10,COAL_ORE:11,BRICK:12,SNOW:13,WATER:14,BOMB:15,NUKE:16,BLACKHOLE:17,VOID:18,ERROR:19,TABLE:20,TORCH:21,COBBLE:22,MOSSY:23,STONEBRICK:24,SANDSTONE:25,CLAY:26,ICE:27,CACTUS:28,PUMPKIN:29,IRON_ORE:30,FURNACE:31,DOOR:32,LADDER:33,WOOL:34,WOOL_RED:35,WOOL_BLACK:36,WOOL_GREEN:37,WOOL_YELLOW:38};
 const BLOCK_INFO={
  1:{name:"草方塊",top:"草",side:"草側面",bottom:"泥土"},
  2:{name:"泥土",tex:"泥土"},
@@ -227,7 +229,11 @@ const BLOCK_INFO={
  24:{name:"石磚",tex:"石磚"},25:{name:"砂岩",tex:"砂岩"},
  26:{name:"黏土",tex:"黏土"},27:{name:"冰",tex:"冰"},
  28:{name:"仙人掌",tex:"仙人掌"},29:{name:"南瓜",tex:"南瓜"},
- 30:{name:"鐵礦石",tex:"鐵礦石",drop:"iron"},
+ 30:{name:"鐵礦石",tex:"鐵礦石"},
+ 31:{name:"熔爐",tex:"熔爐"},32:{name:"木門",tex:"木門"},
+ 33:{name:"梯子",tex:"梯子"},34:{name:"羊毛",tex:"羊毛"},
+ 35:{name:"紅羊毛",tex:"紅羊毛"},36:{name:"黑羊毛",tex:"黑羊毛"},
+ 37:{name:"綠羊毛",tex:"綠羊毛"},38:{name:"黃羊毛",tex:"黃羊毛"},
 };
 // items (non-block): id >= 100
 const ITEM={COAL:100,STICK:101,WOOD_PICK:102,STONE_PICK:103,APPLE:104,IRON:105,IRON_PICK:106,BREAD:107,WHEAT:108,MEAT:109};
@@ -242,7 +248,7 @@ const ITEM_INFO={
  107:{name:"麵包",tex:"麵包",food:6},108:{name:"小麥",tex:"小麥"},
  109:{name:"生肉",tex:"生肉",food:3},
 };
-const HARDNESS={1:0.45,2:0.45,3:2.2,4:0.5,5:0.45,7:1.2,8:0.2,9:0.9,10:0.3,11:2.6,12:1.8,13:0.3,15:0.4,16:0.4,17:0.4,18:0.4,19:0.5,20:1.0,21:0.1,22:2.0,23:2.0,24:2.2,25:1.4,26:0.5,27:0.5,28:0.3,29:0.6,30:3.0};
+const HARDNESS={1:0.45,2:0.45,3:2.2,4:0.5,5:0.45,7:1.2,8:0.2,9:0.9,10:0.3,11:2.6,12:1.8,13:0.3,15:0.4,16:0.4,17:0.4,18:0.4,19:0.5,20:1.0,21:0.1,22:2.0,23:2.0,24:2.2,25:1.4,26:0.5,27:0.5,28:0.3,29:0.6,30:3.0,31:2.2,32:0.8,33:0.3,34:0.3,35:0.3,36:0.3,37:0.3,38:0.3};
 const STONE_LIKE=new Set([3,11,12,22,23,24,25,30]);
 // Frozen ID registry (agreed with 原初之人 2027-01-01): published IDs never
 // renumber or reuse; new content appends. 255 is render-only sentinel.
@@ -262,7 +268,11 @@ const BLOCK_REGISTRY={
   24:{solid:true,mineable:true},25:{solid:true,mineable:true},
   26:{solid:true,mineable:true},27:{solid:true,mineable:true,friction:0.12},
   28:{solid:true,mineable:true,damage:1},29:{solid:true,mineable:true},
-  30:{solid:true,mineable:true,drop:105,needsTool:true}
+  30:{solid:true,mineable:true,needsTool:true},
+  31:{solid:true,mineable:true},32:{solid:false,mineable:true},
+  33:{solid:false,mineable:true},34:{solid:true,mineable:true},
+  35:{solid:true,mineable:true},36:{solid:true,mineable:true},
+  37:{solid:true,mineable:true},38:{solid:true,mineable:true}
 };
 function nameOf(id){return (BLOCK_INFO[id]||ITEM_INFO[id]||{}).name||"未知";}
 function breakTime(id){
@@ -274,9 +284,9 @@ function breakTime(id){
   }else if(tool>0)t*=0.7;
   return t;
 }
-const PLACEABLE=[1,2,3,22,23,24,4,5,25,26,27,28,29,7,8,9,10,11,30,12,13,20,21,6,15,16,17,18,19];
+const PLACEABLE=[1,2,3,22,23,24,4,5,25,26,27,28,29,7,8,9,10,11,30,12,13,20,31,32,33,34,35,36,37,38,21,6,15,16,17,18,19];
 function isSolid(id){return id!==0&&id!==B.WATER&&id!==B.TORCH;}
-function isOpaque(id){return id!==0&&id!==B.WATER&&id!==B.GLASS&&id!==B.TORCH;}
+function isOpaque(id){return id!==0&&id!==B.WATER&&id!==B.GLASS&&id!==B.TORCH&&id!==B.DOOR&&id!==B.LADDER;}
 function texFor(id,dir){const i=BLOCK_INFO[id]||ITEM_INFO[id];if(!i)return "錯誤紋理";if(dir===1)return i.top||i.tex;if(dir===-1)return i.bottom||i.tex;return i.side||i.tex;}
 
 // ---------- settings ----------
@@ -444,6 +454,35 @@ function genChunk(cx,cz){
     }
     if((biome==="plains"||biome==="forest")&&h>WATER_Y+1&&get(lx,h,lz)===B.GRASS&&hash2(x,z,45)<0.004)
       set(lx,h+1,lz,B.PUMPKIN);
+  }
+  // structures: rare ruin / hut, deterministic per 128-block cell
+  {
+    const cellX=Math.floor(cx*CH/128),cellZ=Math.floor(cz*CH/128);
+    for(let cz2=cellZ-1;cz2<=cellZ+1;cz2++)for(let cx2=cellX-1;cx2<=cellX+1;cx2++){
+      const r=hash2(cx2*31,cz2*17,61);
+      if(r>0.16||(cx2===0&&cz2===0))continue;
+      const ox=cx2*128+24+((hash2(cx2,cz2,62)*70)|0);
+      const oz=cz2*128+24+((hash2(cx2,cz2,63)*70)|0);
+      const gy=terrainH(ox,oz);
+      if(gy<=WATER_Y+1)continue;
+      const put=(x,y,z,id)=>set(x-cx*CH,y,z-cz*CH,id);
+      if(r<0.08){ // ruin: mossy pillars + chest-like table
+        for(const[dx,dz,hh]of[[-3,-3,4],[3,-3,3],[-3,3,2],[3,3,5]])
+          for(let y=1;y<=hh;y++)put(ox+dx,gy+y,oz+dz,y%2?B.MOSSY:B.COBBLE);
+        put(ox,gy+1,oz,B.TABLE);put(ox+1,gy+1,oz,B.TORCH);
+      }else{ // hut: planks walls, log corners, door, furnace
+        for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){
+          put(ox+dx,gy,oz+dz,B.PLANKS);
+          if(Math.abs(dx)===2||Math.abs(dz)===2){
+            for(let y=1;y<=3;y++)put(ox+dx,gy+y,oz+dz,(Math.abs(dx)===2&&Math.abs(dz)===2)?B.LOG:B.PLANKS);
+          }
+          put(ox+dx,gy+4,oz+dz,B.PLANKS);
+        }
+        put(ox,gy+1,oz-2,B.DOOR);put(ox,gy+2,oz-2,B.DOOR);
+        put(ox+1,gy+1,oz+1,B.FURNACE);put(ox-1,gy+1,oz+1,B.TABLE);
+        put(ox,gy+5,oz,B.TORCH);
+      }
+    }
   }
   // trees: origins may sit in neighbouring chunks (leaves reach 2 blocks)
   for(let oz=cz*CH-2;oz<cz*CH+CH+2;oz++)for(let ox=cx*CH-2;ox<cx*CH+CH+2;ox++){
@@ -875,6 +914,15 @@ const RECIPES=[
   {in:{[B.COBBLE]:2,[ITEM.STICK]:2},out:ITEM.STONE_PICK,n:1,label:"圓石 ×2＋木棍 ×2 → 石鎬"},
   {in:{[ITEM.IRON]:2,[ITEM.STICK]:2},out:ITEM.IRON_PICK,n:1,label:"鐵錠 ×2＋木棍 ×2 → 鐵鎬"},
   {in:{[ITEM.WHEAT]:2},out:ITEM.BREAD,n:1,label:"小麥 ×2 → 麵包"},
+  {in:{[B.COBBLE]:4},out:B.FURNACE,n:1,label:"圓石 ×4 → 熔爐"},
+  {in:{[B.PLANKS]:3},out:B.DOOR,n:1,label:"木板 ×3 → 木門"},
+  {in:{[ITEM.STICK]:3},out:B.LADDER,n:3,label:"木棍 ×3 → 梯子 ×3"},
+  {in:{[ITEM.WHEAT]:3},out:B.WOOL,n:1,label:"小麥 ×3 → 羊毛"},
+  {in:{[B.WOOL]:1,[ITEM.APPLE]:1},out:B.WOOL_RED,n:1,label:"羊毛＋蘋果 → 紅羊毛"},
+  {in:{[B.WOOL]:1,[ITEM.COAL]:1},out:B.WOOL_BLACK,n:1,label:"羊毛＋煤炭 → 黑羊毛"},
+  {in:{[B.WOOL]:1,[B.LEAVES]:1},out:B.WOOL_GREEN,n:1,label:"羊毛＋樹葉 → 綠羊毛"},
+  {in:{[B.WOOL]:1,[B.SAND]:1},out:B.WOOL_YELLOW,n:1,label:"羊毛＋沙子 → 黃羊毛"},
+  {in:{[ITEM.COAL]:4,[B.GRAVEL]:4},out:B.NUKE,n:1,label:"煤炭 ×4＋碎石 ×4 → 核彈（3×3）"},
   {in:{[ITEM.COAL]:1,[ITEM.STICK]:1},out:B.TORCH,n:4,label:"煤炭 ×1＋木棍 ×1 → 火把 ×4"},
   {in:{[B.PLANKS]:4},out:B.TABLE,n:1,label:"木板 ×4 → 工作台"},
   {in:{[ITEM.COAL]:2,[B.GRAVEL]:2},out:B.BOMB,n:1,label:"煤炭 ×2＋碎石 ×2 → 炸彈"},
@@ -882,7 +930,7 @@ const RECIPES=[
   {in:{[B.SAND]:2},out:B.SANDSTONE,n:1,label:"沙子 ×2 → 砂岩"},
   {in:{[B.CLAY]:2},out:B.BRICK,n:1,label:"黏土 ×2 → 磚塊"},
 ];
-let craftGrid=[0,0,0,0];
+let craftGrid=[0,0,0,0,0,0,0,0,0];
 function craftResult(){
   const counts={};
   for(const id of craftGrid)if(id)counts[id]=(counts[id]||0)+1;
@@ -905,7 +953,7 @@ function completeBreak(hit){
     if(hit.id===B.COAL_ORE&&tool===0){
       toast("徒手挖煤礦石不會掉煤炭，先合成木鎬");
     }else{
-      const dropId=hit.id===B.COAL_ORE?ITEM.COAL:hit.id===B.IRON_ORE?ITEM.IRON:hit.id===B.STONE?B.COBBLE:hit.id;
+      const dropId=hit.id===B.COAL_ORE?ITEM.COAL:hit.id===B.STONE?B.COBBLE:hit.id;
       spawnDrop(dropId,hit.x+0.5,hit.y+0.6,hit.z+0.5);
     }
     if(hit.id===B.GRASS&&Math.random()<0.22)spawnDrop(ITEM.WHEAT,hit.x+0.5,hit.y+0.6,hit.z+0.5);
@@ -1277,7 +1325,7 @@ function renderCrafting(){
     rEl.className="empty";rEl.textContent="結果";
   }
   const mats=$("craftMats");mats.innerHTML="";
-  const MATS=[B.LOG,B.PLANKS,B.STONE,B.COBBLE,B.GRAVEL,B.SAND,B.CLAY,ITEM.STICK,ITEM.COAL,ITEM.IRON,ITEM.WHEAT];
+  const MATS=[B.LOG,B.PLANKS,B.STONE,B.COBBLE,B.GRAVEL,B.SAND,B.CLAY,B.LEAVES,B.WOOL,ITEM.STICK,ITEM.COAL,ITEM.IRON,ITEM.WHEAT,ITEM.APPLE];
   for(const id of MATS){
     const inGrid=craftGrid.filter(x=>x===id).length;
     const avail=player.mode==="creative"?Infinity:countOf(id)-inGrid;
@@ -1293,7 +1341,7 @@ function renderCrafting(){
     });
     mats.appendChild(d);
   }
-  $("recipeList").innerHTML="配方："+RECIPES.map(r=>r.label).join("；")+"。工作台 3×3 合成即將開放。";
+  $("recipeList").innerHTML="配方："+RECIPES.map(r=>r.label).join("；")+"。熔爐：鐵礦石＋煤炭 → 鐵錠 ×2（下方按鈕）。";
 }
 $("craftResult").addEventListener("click",()=>{
   const res=craftResult();if(!res)return;
@@ -1303,10 +1351,18 @@ $("craftResult").addEventListener("click",()=>{
     }
     for(const[k,n]of Object.entries(res.in))consume(+k,n);
   }
-  craftGrid=[0,0,0,0];
+  craftGrid=[0,0,0,0,0,0,0,0,0];
   give(res.out,res.n);
   beep(880,0.09,"square",0.05);
   toast("合成 "+nameOf(res.out)+" ×"+res.n);
+  renderInventory();scheduleSave();
+});
+$("btnSmelt").addEventListener("click",()=>{
+  if(player.mode==="survival"){
+    if(countOf(B.IRON_ORE)<1||countOf(ITEM.COAL)<1){toast("需要鐵礦石和煤炭");return;}
+    consume(B.IRON_ORE,1);consume(ITEM.COAL,1);
+  }
+  give(ITEM.IRON,2);beep(660,0.12,"square",0.05);toast("煉出鐵錠 ×2");
   renderInventory();scheduleSave();
 });
 $("btnCraftAll").addEventListener("click",()=>{
@@ -1321,7 +1377,7 @@ $("btnCraftAll").addEventListener("click",()=>{
   if(!times){toast("材料不足");return;}
   if(player.mode==="survival")
     for(const[k,n]of Object.entries(res.in))consume(+k,n*times);
-  craftGrid=[0,0,0,0];
+  craftGrid=[0,0,0,0,0,0,0,0,0];
   give(res.out,res.n*times);
   beep(880,0.09,"square",0.05);
   toast("合成 "+nameOf(res.out)+" ×"+(res.n*times));
@@ -1498,7 +1554,7 @@ $("btnNew").addEventListener("click",()=>{
   newWorldArm=false;$("btnNew").textContent="新世界";
   localStorage.removeItem(slotKey(currentSlot));playSeconds=0;
   generateWorld((Math.random()*1e9)|0);
-  inventory={};coal=0;coalCollected=0;leavesSinceApple=0;drops=[];craftGrid=[0,0,0,0];fuses.clear();blackholes.length=0;particles=[];
+  inventory={};coal=0;coalCollected=0;leavesSinceApple=0;drops=[];craftGrid=[0,0,0,0,0,0,0,0,0];fuses.clear();blackholes.length=0;particles=[];
   resetPlayer();meshDirty=true;renderMode();saveGame();
   toast("新世界已建立");
   startGame();
@@ -1551,6 +1607,27 @@ $("importFile").addEventListener("change",e=>{
   e.target.value="";
 });
 renderSlots();
+const ACHIEVEMENTS=[
+  ["first_coal","第一塊煤炭",()=>coalCollected>=1],
+  ["coal10","煤炭收集者（10）",()=>coalCollected>=10],
+  ["iron_pick","合成鐵鎬",()=>countOf(ITEM.IRON_PICK)>0],
+  ["bedrock","挖到基岩層",()=>player.pos[1]<6],
+  ["far","遠行 200 格",()=>Math.hypot(player.pos[0]-32,player.pos[2]-32)>200],
+  ["night","活過一晚",()=>playSeconds>420],
+  ["bread","吃麵包",()=>countOf(ITEM.BREAD)>0],
+];
+function checkAchievements(){
+  let got={};try{got=JSON.parse(localStorage.getItem("solocraft-ach")||"{}");}catch(e){}
+  let changed=false;
+  for(const[id,name,fn]of ACHIEVEMENTS)if(!got[id]&&fn()){got[id]=Date.now();changed=true;}
+  if(changed)localStorage.setItem("solocraft-ach",JSON.stringify(got));
+  return got;
+}
+$("btnAch").addEventListener("click",()=>{
+  const got=checkAchievements();
+  toast(ACHIEVEMENTS.map(([id,name])=>(got[id]?"✔ ":"○ ")+name).join("　"));
+});
+setInterval(()=>{if(playing)checkAchievements();},5000);
 function startGame(){
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement){const r=el.requestFullscreen();if(r&&r.catch)r.catch(()=>{});}}catch(e){}
   $("menu").classList.add("hidden");
@@ -1661,6 +1738,8 @@ function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
   if(playing)playSeconds+=dt;
+  const feetId=getB(Math.floor(player.pos[0]),Math.floor(player.pos[1]+0.4),Math.floor(player.pos[2]));
+  if(feetId===B.LADDER&&keys.Space)player.vel[1]=3.2;
   if(playing&&player.mode==="survival"){
     hungerTimer+=dt;
     if(hungerTimer>18){hungerTimer=0;player.hunger=Math.max(0,player.hunger-1);renderHearts();}
