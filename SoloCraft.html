@@ -173,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.4 THREE.Sky 真實天空，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.5 高畫質體積雲，多人模式開發中</p>
   </div>
 </div>
 
@@ -2032,13 +2032,51 @@ function initThreeSky(){
       aurora.add(ribbon);
     }
     scene.add(aurora);
-    threeSky={renderer,scene,camera,domeMat,skyObj,sun,moon,moonHalo,clouds,cloudMat,starMat,auroraMat};
+    // volumetric clouds (high quality only): low-step raymarch fbm slab
+    const volMat=new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,side:THREE.BackSide,fog:false,
+      uniforms:{time:{value:0},sunDir:{value:new THREE.Vector3(0,1,0)},alpha:{value:0.9}},
+      vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader:[
+        "uniform float time;uniform vec3 sunDir;uniform float alpha;varying vec3 vP;",
+        "float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}",
+        "float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);",
+        " return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),",
+        " mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}",
+        "float fbm(vec3 p){float v=0.0,a=0.55;for(int i=0;i<4;i++){v+=a*noise(p);p*=2.13;a*=0.5;}return v;}",
+        "void main(){",
+        " vec3 dir=normalize(vP);",
+        " if(dir.y<0.015){gl_FragColor=vec4(0.0);return;}",
+        " float t0=90.0/max(dir.y,0.02),t1=150.0/max(dir.y,0.02);",
+        " float dt=(t1-t0)/22.0;float trans=1.0;vec3 col=vec3(0.0);",
+        " vec3 wind=vec3(time*1.6,0.0,time*0.5);",
+        " for(int i=0;i<22;i++){",
+        "  float t=t0+dt*(float(i)+0.5);vec3 pos=dir*t;",
+        "  float hgt=(pos.y-90.0)/60.0;",
+        "  float dens=fbm(pos*0.011+wind*0.011)-0.52+sin(hgt*3.14159)*0.16;",
+        "  dens=clamp(dens*2.6,0.0,1.0);",
+        "  if(dens>0.01){",
+        "   float light=0.55+0.65*max(dot(dir,sunDir),0.0)+0.25*hgt;",
+        "   vec3 c=vec3(1.02,1.0,0.98)*light;",
+        "   float a=dens*0.16;",
+        "   col+=trans*a*c;trans*=1.0-a;",
+        "   if(trans<0.03)break;",
+        "  }",
+        " }",
+        " float fade=smoothstep(0.015,0.14,dir.y);",
+        " gl_FragColor=vec4(col/max(1.0-trans,0.001),(1.0-trans)*alpha*fade);",
+        "}"
+      ].join("\n")});
+    const volClouds=new THREE.Mesh(new THREE.SphereGeometry(430,24,14),volMat);
+    volClouds.visible=false;
+    scene.add(volClouds);
+    threeSky={renderer,scene,camera,domeMat,skyObj,sun,moon,moonHalo,clouds,cloudMat,starMat,auroraMat,volMat,volClouds};
   }catch(e){threeSky=null;}
 }
 initThreeSky();
 function renderThreeSky(now,sky,light){
   if(!threeSky)return false;
-  const{renderer,scene,camera,domeMat,skyObj,sun,moon,moonHalo,clouds,cloudMat,starMat,auroraMat}=threeSky;
+  const{renderer,scene,camera,domeMat,skyObj,sun,moon,moonHalo,clouds,cloudMat,starMat,auroraMat,volMat,volClouds}=threeSky;
   const w=innerWidth,h=innerHeight;
   if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio()))
     renderer.setSize(w,h,false);
@@ -2066,6 +2104,15 @@ function renderThreeSky(now,sky,light){
   sun.material.color.setRGB(1,0.82+0.13*light,0.45+0.35*light);
   clouds.position.x=((now/1400)%560)-280-(player.pos[0]%560);
   clouds.position.z=-(player.pos[2]%560);
+  const highQ=settings.quality==="high";
+  volClouds.visible=highQ;
+  clouds.visible=!highQ;
+  if(highQ){
+    volMat.uniforms.time.value=now/1000;
+    const sa=dayT*Math.PI*2-Math.PI/2;
+    volMat.uniforms.sunDir.value.set(Math.cos(sa),Math.max(0.08,Math.sin(sa)),-0.3).normalize();
+    volMat.uniforms.alpha.value=0.35+0.6*light;
+  }
   cloudMat.opacity=0.3+0.55*light;
   const sunH=Math.max(0,Math.min(1,light));
   cloudMat.color.setRGB(0.55+0.45*sunH,0.52+0.46*sunH,0.6+0.4*sunH);
