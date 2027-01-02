@@ -180,7 +180,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 × 星雲 合作製作 · v2.6 世界顯示修復，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 × 星雲 合作製作 · v2.7 水面貼合修復，多人模式開發中</p>
   </div>
 </div>
 
@@ -677,7 +677,7 @@ function buildChunkMesh(cx,cz){
     const arr=isWater?trans:opaque;
     for(const f of FACES){
       const nid=getB(x+f.d[0],y+f.d[1],z+f.d[2]);
-      if(isWater){if(nid===B.WATER)continue;if(f.d[1]===-1)continue;}
+      if(isWater){if(nid===B.WATER)continue;if(f.d[1]===-1)continue;if(isOpaque(nid))continue;}
       else if(isOpaque(nid))continue;
       else if(id===B.GLASS&&nid===B.GLASS)continue;
       const uv=tileUV[texFor(id,f.dir||0)]||tileUV["錯誤紋理"];
