@@ -125,7 +125,6 @@
 <div id="toast"></div>
 <div id="breakBar" class="hidden"><div id="breakFill"></div></div>
 <div id="topbtns" class="hidden">
-  <button class="tbtn" id="btnInv">方塊</button>
   <button class="tbtn" id="btnMode">創造</button>
   <button class="tbtn" id="btnSettings">設定</button>
   <button class="tbtn" id="btnMenu">選單</button>
@@ -174,7 +173,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v1.9 房間碼輸入框，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v2.0 光影與3D手持，多人模式開發中</p>
   </div>
 </div>
 
@@ -576,9 +575,10 @@ const VS=`attribute vec3 p;attribute vec2 uv;attribute float sh;attribute float 
 uniform mat4 mvp;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;
 void main(){vUv=uv;vSh=sh;vAl=al;vCol=col;vec4 wp=mvp*vec4(p,1.0);vDist=-wp.z;gl_Position=wp;}`;
 const FS=`precision mediump float;varying vec2 vUv;varying float vSh;varying float vAl;varying float vDist;varying vec3 vCol;
-uniform sampler2D tex;uniform vec3 fogColor;uniform float dayLight;
+uniform sampler2D tex;uniform vec3 fogColor;uniform float dayLight;uniform vec3 sunTint;
 void main(){vec4 c=texture2D(tex,vUv);if(c.a<0.05)discard;
-vec3 col=c.rgb*vCol*vSh*dayLight;
+vec3 col=c.rgb*vCol*vSh*dayLight*sunTint;
+col=pow(col,vec3(0.92));
 float f=smoothstep(34.0,68.0,vDist);
 gl_FragColor=vec4(mix(col,fogColor,f),c.a*vAl);}`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
@@ -590,7 +590,7 @@ gl.linkProgram(prog);gl.useProgram(prog);
 const aP=gl.getAttribLocation(prog,"p"),aUv=gl.getAttribLocation(prog,"uv"),
       aSh=gl.getAttribLocation(prog,"sh"),aAl=gl.getAttribLocation(prog,"al"),aCol=gl.getAttribLocation(prog,"col");
 const uMvp=gl.getUniformLocation(prog,"mvp"),uFog=gl.getUniformLocation(prog,"fogColor"),
-      uDay=gl.getUniformLocation(prog,"dayLight");
+      uDay=gl.getUniformLocation(prog,"dayLight"),uTint=gl.getUniformLocation(prog,"sunTint");
 
 // texture atlas
 const TILE_NAMES=[...new Set([...Object.values(BLOCK_INFO).flatMap(i=>[i.tex,i.top,i.side,i.bottom].filter(Boolean)),...Object.values(ITEM_INFO).map(i=>i.tex)])];
@@ -651,8 +651,21 @@ function buildChunkMesh(cx,cz){
       const uv=tileUV[texFor(id,f.dir||0)]||tileUV["錯誤紋理"];
       const alpha=isWater?0.72:1;
       const yOff=isWater&&f.d[1]===1?-0.12:0;
-      const quad=f.c.map(cc=>[x+cc[0],y+cc[1]+(cc[1]===1?yOff:0),z+cc[2],
-        uv[0]+(uv[2]-uv[0])*cc[3],uv[1]+(uv[3]-uv[1])*cc[4],f.sh,alpha,1,1,1]);
+      const quad=f.c.map(cc=>{
+        // ambient occlusion from neighbouring opaque blocks
+        const nx=x+f.d[0],ny=y+f.d[1],nz=z+f.d[2];
+        const axes=[0,1,2].filter(a=>f.d[a]===0);
+        const off=[cc[0]?1:-1,cc[1]?1:-1,cc[2]?1:-1];
+        const p1=[nx,ny,nz],p2=[nx,ny,nz],pc=[nx,ny,nz];
+        p1[axes[0]]+=off[axes[0]];p2[axes[1]]+=off[axes[1]];
+        pc[axes[0]]+=off[axes[0]];pc[axes[1]]+=off[axes[1]];
+        const s1=isOpaque(getB(p1[0],p1[1],p1[2]))?1:0;
+        const s2=isOpaque(getB(p2[0],p2[1],p2[2]))?1:0;
+        const cn=isOpaque(getB(pc[0],pc[1],pc[2]))?1:0;
+        const ao=(s1&&s2)?0:3-(s1+s2+cn);
+        const aoK=0.52+0.16*ao;
+        return[x+cc[0],y+cc[1]+(cc[1]===1?yOff:0),z+cc[2],
+        uv[0]+(uv[2]-uv[0])*cc[3],uv[1]+(uv[3]-uv[1])*cc[4],f.sh*aoK,alpha,1,1,1];});
       arr.push(...quad[0],...quad[1],...quad[2],...quad[0],...quad[2],...quad[3]);
     }
   }
@@ -1281,6 +1294,11 @@ function renderHotbar(){
     d.addEventListener("pointerleave",()=>clearTimeout(lpTimer));
     bar.appendChild(d);
   });
+  const bp=document.createElement("div");
+  bp.className="slot";bp.title="背包";
+  bp.innerHTML=`<span style="font-size:13px;font-weight:700;color:#fff">背包</span>`;
+  bp.addEventListener("pointerdown",e=>{e.stopPropagation();openInventory();});
+  bar.appendChild(bp);
 }
 function selectSlot(i){
   selSlot=i;renderHotbar();
@@ -1549,7 +1567,7 @@ function openInventory(){
   $("invOverlay").classList.remove("hidden");
   if(document.pointerLockElement)document.exitPointerLock();
 }
-$("btnInv").addEventListener("click",openInventory);
+
 $("btnInvClose").addEventListener("click",()=>$("invOverlay").classList.add("hidden"));
 $("btnMode").addEventListener("click",toggleMode);
 $("btnMode2").addEventListener("click",toggleMode);
@@ -1684,6 +1702,8 @@ function drawBuffer(buf,count,mvp,sky,light){
   gl.uniformMatrix4fv(uMvp,false,mvp);
   gl.uniform3fv(uFog,sky);
   gl.uniform1f(uDay,light);
+  const warm=Math.max(0,1-Math.abs(light-0.55)*2.2);
+  gl.uniform3f(uTint,1+warm*0.22,1-warm*0.05,1-warm*0.28);
   gl.drawArrays(gl.TRIANGLES,0,count);
 }
 // selection outline + particles share a dynamic buffer
@@ -1889,6 +1909,10 @@ function frame(now){
   if(monsters.length)drawDynamic(monsterVerts(),mvp,sky,light,gl.TRIANGLES);
   if(remotePlayers.size)drawDynamic(remoteVerts(),mvp,sky,light,gl.TRIANGLES);
   gl.disable(gl.BLEND);
+  if(playing&&atlasReady){
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    drawDynamic(viewmodelVerts(now),proj,sky,Math.max(0.55,light),gl.TRIANGLES);
+  }
   if(playing){
     const hit=raycast(7);
     if(hit){
@@ -2145,9 +2169,11 @@ function netSend(msg){for(const c of peerConns.values())try{c.send(msg);}catch(e
 function remoteVerts(){
   const v=[];const uv=tileUV["工作台側面"]||tileUV["錯誤紋理"];
   for(const rp of remotePlayers.values()){
-    for(const[oy,sc]of[[0.45,0.4],[1.3,0.32]]){
+    for(const[oy,sc,texName]of[[0.45,0.4,"工作台側面"],[1.3,0.32,"工作台側面"],[0.95,0.17,texFor(rp.held||B.GRASS,0)]]){
+      const uv=tileUV[texName]||tileUV["錯誤紋理"];
+      const sideOff=oy===0.95?0.55:0;
       for(const f of FACES){
-        const quad=f.c.map(cc=>[rp.p[0]+(cc[0]-0.5)*2*sc,rp.p[1]+oy+(cc[1]-0.5)*2*sc,rp.p[2]+(cc[2]-0.5)*2*sc,
+        const quad=f.c.map(cc=>[rp.p[0]+sideOff+(cc[0]-0.5)*2*sc,rp.p[1]+oy+(cc[1]-0.5)*2*sc,rp.p[2]+(cc[2]-0.5)*2*sc,
           uv[0]+(uv[2]-uv[0])*cc[3],uv[1]+(uv[3]-uv[1])*cc[4],Math.max(0.75,f.sh),1,1,1,1]);
         v.push(...quad[0],...quad[1],...quad[2],...quad[0],...quad[2],...quad[3]);
       }
@@ -2191,7 +2217,7 @@ function netHandle(conn,msg){
     meshDirty=true;
     netSend(msg); // host relays
   }else if(msg.t==="pos"){
-    remotePlayers.set(conn.peer,{p:msg.p,yaw:msg.yaw});
+    remotePlayers.set(conn.peer,{p:msg.p,yaw:msg.yaw,held:msg.held});
     netSend(msg);
   }
 }
@@ -2217,9 +2243,34 @@ $("btnJoin").addEventListener("click",()=>{
   peer.on("error",e=>toast("加入失敗："+e.type+"（可能是 NAT 打洞失敗，換 Wi-Fi 或請房主換網路）"));
 });
 if(typeof setInterval==="function")setInterval(()=>{
-  if(peer&&peerConns.size)netSend({t:"pos",p:player.pos,yaw:player.yaw});
+  if(peer&&peerConns.size)netSend({t:"pos",p:player.pos,yaw:player.yaw,held:hotbar[selSlot]});
 },120);
 
+function viewmodelVerts(now){
+  const v=[];const id=hotbar[selSlot];
+  const bob=Math.sin(now/280)*0.012;
+  const swing=(typeof lookTouch!=="undefined"&&lookTouch&&lookTouch.holding)?Math.sin(now/70)*0.35:0;
+  const cubes=[
+    {c:[0.52,-0.52+bob,-1.05],s:0.30,tex:texFor(id,0),col:[1,1,1],ry:0.6+swing,rx:0.25},
+    {c:[0.46,-0.78+bob,-0.95],s:0.20,tex:"雪",col:[0.85,0.62,0.45],ry:0.6,rx:0.25}
+  ];
+  for(const cb of cubes){
+    const uv=tileUV[cb.tex]||tileUV["錯誤紋理"];
+    const cy=Math.cos(cb.ry),sy=Math.sin(cb.ry),cx2=Math.cos(cb.rx),sx2=Math.sin(cb.rx);
+    for(const f of FACES){
+      const quad=f.c.map(cc=>{
+        let px=(cc[0]-0.5)*cb.s,py=(cc[1]-0.5)*cb.s,pz=(cc[2]-0.5)*cb.s;
+        let t=px*cy+pz*sy;pz=-px*sy+pz*cy;px=t;
+        t=py*cx2-pz*sx2;pz=py*sx2+pz*cx2;py=t;
+        return[cb.c[0]+px,cb.c[1]+py,cb.c[2]+pz,
+          uv[0]+(uv[2]-uv[0])*cc[3],uv[1]+(uv[3]-uv[1])*cc[4],
+          Math.max(0.6,f.sh),1,cb.col[0],cb.col[1],cb.col[2]];
+      });
+      v.push(...quad[0],...quad[1],...quad[2],...quad[0],...quad[2],...quad[3]);
+    }
+  }
+  return v;
+}
 // ---------- boot ----------
 if(!loadGame()){
   generateWorld(seed);
