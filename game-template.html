@@ -279,7 +279,7 @@ function applySettings(){
 applySettings();
 
 // ---------- world (infinite terrain, chunked) ----------
-const W=64,D=64,H=150,WATER_Y=104; // W/D: legacy spawn area size
+const W=64,D=64,H=500,WATER_Y=104; // W/D: legacy spawn area size
 const CH=16; // chunk size, render radius in chunks
 let seed=(Math.random()*1e9)|0;
 const chunks=new Map(); // "cx,cz" -> {data,meshBuf,meshCount,transBuf,transCount,dirty}
@@ -340,7 +340,7 @@ function terrainHRaw(x,z){
   // giant pits: rare deep craters
   const pitK=smoothstep(0.76,0.88,vnoise(x,z,95,52));
   h-=pitK*24*spawnK;
-  return Math.max(88,Math.min(H-10,Math.floor(h)));
+  return Math.max(88,Math.min(145,Math.floor(h)));
 }
 function hash3(x,y,z,salt){
   let h=(seed^Math.imul(x|0,374761393)^Math.imul(y|0,2246822519)^Math.imul(z|0,668265263)^Math.imul(salt|0,1442695041))|0;
@@ -443,7 +443,7 @@ function genChunk(cx,cz){
     }
     set(ox-cx*CH,h+trunk+2,oz-cz*CH,B.LEAVES);
   }
-  const chunk={data,meshBuf:null,meshCount:0,transBuf:null,transCount:0,dirty:true};
+  const chunk={data,meshBuf:null,meshCount:0,transBuf:null,transCount:0,dirty:true,top:160};
   chunks.set(ckey(cx,cz),chunk);
   return chunk;
 }
@@ -460,6 +460,7 @@ function setB(x,y,z,id,record=true){
   const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
   const c=chunkAt(cx,cz);
   c.data[cidx(x-cx*CH,y,z-cz*CH)]=id;
+  if(id&&y+1>(c.top||0))c.top=y+1;
   c.dirty=true;
   const lx=x-cx*CH,lz=z-cz*CH;
   if(lx===0)markDirty(cx-1,cz);if(lx===CH-1)markDirty(cx+1,cz);
@@ -569,7 +570,7 @@ const FACES=[
 function buildChunkMesh(cx,cz){
   const opaque=[],trans=[];
   const c=chunks.get(ckey(cx,cz));if(!c)return;
-  for(let y=0;y<H;y++)for(let lz=0;lz<CH;lz++)for(let lx=0;lx<CH;lx++){
+  for(let y=0;y<Math.min(H,c.top||H);y++)for(let lz=0;lz<CH;lz++)for(let lx=0;lx<CH;lx++){
     const id=c.data[cidx(lx,y,lz)];if(!id)continue;
     const x=cx*CH+lx,z=cz*CH+lz;
     const isWater=id===B.WATER;
