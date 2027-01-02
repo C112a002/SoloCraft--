@@ -167,7 +167,7 @@
       <b>游泳</b><span>靠岸按住跳躍爬上岸邊方塊</span>
       <b>設定</b><span>畫質、靈敏度、FOV、音效；目標提示預設關，可在設定開啟</span>
     </div>
-    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.7 多存檔與匯出入，多人模式開發中</p>
+    <p style="font-size:12.5px;color:#bcd8bc">小黑 × 原初之人 × 索羅維亞 合作製作 · v0.8 生存深度，多人模式開發中</p>
   </div>
 </div>
 
@@ -227,7 +227,7 @@ const BLOCK_INFO={
  30:{name:"鐵礦石",tex:"鐵礦石",drop:"iron"},
 };
 // items (non-block): id >= 100
-const ITEM={COAL:100,STICK:101,WOOD_PICK:102,STONE_PICK:103,APPLE:104,IRON:105,IRON_PICK:106};
+const ITEM={COAL:100,STICK:101,WOOD_PICK:102,STONE_PICK:103,APPLE:104,IRON:105,IRON_PICK:106,BREAD:107,WHEAT:108,MEAT:109};
 const ITEM_INFO={
  100:{name:"煤炭",tex:"煤炭"},
  101:{name:"木棍",tex:"木棍"},
@@ -236,6 +236,8 @@ const ITEM_INFO={
  104:{name:"蘋果",tex:"蘋果",food:5},
  105:{name:"鐵錠",tex:"鐵錠"},
  106:{name:"鐵鎬",tex:"鐵鎬",tool:3},
+ 107:{name:"麵包",tex:"麵包",food:6},108:{name:"小麥",tex:"小麥"},
+ 109:{name:"生肉",tex:"生肉",food:3},
 };
 const HARDNESS={1:0.45,2:0.45,3:2.2,4:0.5,5:0.45,7:1.2,8:0.2,9:0.9,10:0.3,11:2.6,12:1.8,13:0.3,15:0.4,16:0.4,17:0.4,18:0.4,19:0.5,20:1.0,21:0.1,22:2.0,23:2.0,24:2.2,25:1.4,26:0.5,27:0.5,28:0.3,29:0.6,30:3.0};
 const STONE_LIKE=new Set([3,11,12,22,23,24,25,30]);
@@ -675,7 +677,7 @@ function mulMat(a,b){
 // ---------- player ----------
 const player={
   pos:[W/2+0.5,24,D/2+0.5],vel:[0,0,0],yaw:0,pitch:-0.15,
-  onGround:false,fly:false,health:20,mode:"creative",
+  onGround:false,fly:false,health:20,hunger:20,mode:"creative",
 };
 const PW=0.3,PH=1.8,EYE=1.62;
 let inventory={},coal=0;
@@ -865,6 +867,7 @@ const RECIPES=[
   {in:{[B.STONE]:2,[ITEM.STICK]:2},out:ITEM.STONE_PICK,n:1,label:"石頭 ×2＋木棍 ×2 → 石鎬"},
   {in:{[B.COBBLE]:2,[ITEM.STICK]:2},out:ITEM.STONE_PICK,n:1,label:"圓石 ×2＋木棍 ×2 → 石鎬"},
   {in:{[ITEM.IRON]:2,[ITEM.STICK]:2},out:ITEM.IRON_PICK,n:1,label:"鐵錠 ×2＋木棍 ×2 → 鐵鎬"},
+  {in:{[ITEM.WHEAT]:2},out:ITEM.BREAD,n:1,label:"小麥 ×2 → 麵包"},
   {in:{[ITEM.COAL]:1,[ITEM.STICK]:1},out:B.TORCH,n:4,label:"煤炭 ×1＋木棍 ×1 → 火把 ×4"},
   {in:{[B.PLANKS]:4},out:B.TABLE,n:1,label:"木板 ×4 → 工作台"},
   {in:{[ITEM.COAL]:2,[B.GRAVEL]:2},out:B.BOMB,n:1,label:"煤炭 ×2＋碎石 ×2 → 炸彈"},
@@ -898,6 +901,8 @@ function completeBreak(hit){
       const dropId=hit.id===B.COAL_ORE?ITEM.COAL:hit.id===B.IRON_ORE?ITEM.IRON:hit.id===B.STONE?B.COBBLE:hit.id;
       spawnDrop(dropId,hit.x+0.5,hit.y+0.6,hit.z+0.5);
     }
+    if(hit.id===B.GRASS&&Math.random()<0.22)spawnDrop(ITEM.WHEAT,hit.x+0.5,hit.y+0.6,hit.z+0.5);
+    wearTool();
     if(hit.id===B.LEAVES){
       leavesSinceApple++;
       if(Math.random()<0.12||leavesSinceApple>=15){
@@ -908,8 +913,9 @@ function completeBreak(hit){
   }
   meshDirty=true;scheduleSave();
 }
+let attackCd=0;
 function breakBlock(){
-  // creative: instant. survival: handled by hold-progress in frame loop.
+  if(attackMonster())return;
   const hit=raycast(7);if(!hit)return;
   if(hit.id===B.BEDROCK){toast("基底岩挖不動");beep(90,0.12,"square",0.05);return;}
   if(player.mode==="creative")completeBreak(hit);
@@ -919,6 +925,8 @@ function updateBreaking(dt,holding){
   if(!holding||player.mode!=="survival"){
     breakTarget=null;breakProgress=0;bar.classList.add("hidden");return;
   }
+  attackCd-=dt;
+  if(attackCd<=0&&attackMonster()){attackCd=0.45;breakTarget=null;breakProgress=0;bar.classList.add("hidden");return;}
   const hit=raycast(7);
   if(!hit||hit.id===B.BEDROCK){
     if(hit&&hit.id===B.BEDROCK&&breakTarget!=="bedrock"){
@@ -945,7 +953,7 @@ function placeBlock(){
     if(item.food){
       if(player.health>=20){toast("血量已滿");return;}
       if(player.mode==="survival"&&!consume(id,1)){toast("沒有食物了");return;}
-      player.health=Math.min(20,player.health+item.food);
+      player.health=Math.min(20,player.health+item.food);player.hunger=Math.min(20,player.hunger+item.food*1.5);
       renderHearts();beep(520,0.1,"square",0.05);
       toast("吃下"+(item.name||"食物")+"，回復血量");scheduleSave();
     }
@@ -1018,6 +1026,63 @@ function damage(n){
     resetPlayer();renderHearts();
   }
 }
+const monsters=[];let monsterTimer=0;
+function updateMonsters(dt){
+  const sun=Math.sin(dayT*Math.PI*2-Math.PI/2)*0.5+0.5;
+  const night=sun<0.22;
+  monsterTimer-=dt;
+  if(night&&player.mode==="survival"&&monsters.length<3&&monsterTimer<=0){
+    monsterTimer=6;
+    const ang=Math.random()*Math.PI*2,dist=18+Math.random()*10;
+    const x=player.pos[0]+Math.cos(ang)*dist,z=player.pos[2]+Math.sin(ang)*dist;
+    monsters.push({p:[x,terrainH(Math.floor(x),Math.floor(z))+1,z],hp:10,hitCd:0});
+  }
+  if(!night&&monsters.length){for(const m of monsters)burst(m.p[0],m.p[1]+1,m.p[2],[0.4,0.8,0.4],14,3,0.6);monsters.length=0;}
+  for(let i=monsters.length-1;i>=0;i--){
+    const m=monsters[i];
+    const dx=player.pos[0]-m.p[0],dz=player.pos[2]-m.p[2],d=Math.hypot(dx,dz);
+    if(d>60){monsters.splice(i,1);continue;}
+    if(d>1.1){m.p[0]+=dx/d*2.1*dt;m.p[2]+=dz/d*2.1*dt;}
+    m.p[1]=terrainH(Math.floor(m.p[0]),Math.floor(m.p[2]))+1;
+    m.hitCd-=dt;
+    if(d<1.4&&Math.abs(player.pos[1]-m.p[1])<2.2&&m.hitCd<=0&&player.mode==="survival"){
+      damage(2);m.hitCd=1;
+      player.vel[0]+=dx/(d||1)*5;player.vel[2]+=dz/(d||1)*5;
+    }
+  }
+}
+function monsterVerts(){
+  const v=[];const uv=tileUV["苔石"]||tileUV["錯誤紋理"];
+  for(const m of monsters){
+    for(const[oy,sc]of[[0.45,0.42],[1.25,0.34]]){
+      for(const f of FACES){
+        const quad=f.c.map(cc=>[m.p[0]+(cc[0]-0.5)*2*sc,m.p[1]+oy+(cc[1]-0.5)*2*sc,m.p[2]+(cc[2]-0.5)*2*sc,
+          uv[0]+(uv[2]-uv[0])*cc[3],uv[1]+(uv[3]-uv[1])*cc[4],Math.max(0.7,f.sh),0.75,1,0.75,1]);
+        v.push(...quad[0],...quad[1],...quad[2],...quad[0],...quad[2],...quad[3]);
+      }
+    }
+  }
+  return new Float32Array(v);
+}
+function attackMonster(){
+  const dir=[-Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),-Math.cos(player.yaw)*Math.cos(player.pitch)];
+  let best=null,bestD=3.6;
+  for(const m of monsters){
+    const dx=m.p[0]-player.pos[0],dy=m.p[1]+0.8-(player.pos[1]+1.6),dz=m.p[2]-player.pos[2];
+    const d=Math.hypot(dx,dy,dz);
+    if(d<bestD&&(dx*dir[0]+dy*dir[1]+dz*dir[2])/(d||1)>0.6){best=m;bestD=d;}
+  }
+  if(!best)return false;
+  const tool=(ITEM_INFO[hotbar[selSlot]]||{}).tool||0;
+  best.hp-=3+tool*2;wearTool();beep(200,0.08,"square",0.05);
+  burst(best.p[0],best.p[1]+1,best.p[2],[0.4,0.9,0.4],10,3,0.4);
+  if(best.hp<=0){
+    monsters.splice(monsters.indexOf(best),1);
+    spawnDrop(ITEM.MEAT,best.p[0],best.p[1]+0.6,best.p[2]);
+    if(Math.random()<0.5)spawnDrop(ITEM.COAL,best.p[0],best.p[1]+0.6,best.p[2]);
+  }
+  return true;
+}
 function updateFuses(dt){
   for(const[key,f]of[...fuses]){
     if(getB(f.x,f.y,f.z)!==f.id){fuses.delete(key);continue;}
@@ -1057,6 +1122,12 @@ const SAVE_KEY="solocraft-save-v1";
 let currentSlot=+(localStorage.getItem("solocraft-slot")||1);
 if(!(currentSlot>=1&&currentSlot<=4))currentSlot=1;
 let playSeconds=0;
+const toolWear={};const TOOL_LIFE={102:60,103:140,106:300};
+function wearTool(){
+  const id=hotbar[selSlot];if(!TOOL_LIFE[id])return;
+  toolWear[id]=(toolWear[id]||0)+1;
+  if(toolWear[id]>=TOOL_LIFE[id]){toolWear[id]=0;consume(id,1);beep(120,0.2,"square",0.06);toast("工具壞掉了");renderHotbar();}
+}
 function slotKey(n){return"solocraft-save-slot"+n;}
 let saveTimer=null,lastSaveAt=0;
 function scheduleSave(){
@@ -1071,7 +1142,7 @@ function saveGame(){
     lastSaveAt=Date.now();localStorage.setItem(slotKey(currentSlot),JSON.stringify({name:"世界 "+currentSlot,playSeconds,
       seed,edits:Object.fromEntries(edits),pos:player.pos,yaw:player.yaw,pitch:player.pitch,
       formatVersion:4,terrainGenVersion:4,savedAt:Date.now(),
-      mode:player.mode,inventory,coal,coalCollected,leavesSinceApple,hotbar,health:player.health,
+      mode:player.mode,inventory,coal,coalCollected,leavesSinceApple,hotbar,health:player.health,hunger:player.hunger,toolWear,
     }));
   }catch(e){}
 }
@@ -1106,7 +1177,7 @@ function loadGame(){
     player.pos=s.pos;player.yaw=s.yaw;player.pitch=s.pitch;
     player.mode=s.mode||"creative";inventory=s.inventory||{};coal=s.coal||0;
     if(Array.isArray(s.hotbar)&&s.hotbar.length===9)hotbar=s.hotbar;
-    player.health=s.health??20;playSeconds=s.playSeconds||0;coalCollected=s.coalCollected||0;leavesSinceApple=s.leavesSinceApple||0;
+    player.health=s.health??20;player.hunger=s.hunger??20;Object.assign(toolWear,s.toolWear||{});playSeconds=s.playSeconds||0;coalCollected=s.coalCollected||0;leavesSinceApple=s.leavesSinceApple||0;
     ensureChunks(player.pos[0],player.pos[2]);
     return true;
   }catch(e){return false;}
@@ -1139,7 +1210,8 @@ function selectSlot(i){
 function renderHearts(){
   if(player.mode==="creative"){$("hearts").textContent="";return;}
   const full=Math.max(0,Math.ceil(player.health/2));
-  $("hearts").textContent="❤️".repeat(full)+"🖤".repeat(Math.max(0,10-full));
+  const drum=Math.max(0,Math.ceil(player.hunger/2));
+  $("hearts").textContent="❤️".repeat(full)+"🖤".repeat(Math.max(0,10-full))+"  "+"🍗".repeat(drum);
 }
 function renderMode(){
   const label=player.mode==="creative"?"創造":"生存";
@@ -1171,7 +1243,7 @@ function renderInventory(){
     grid.appendChild(d);
   };
   for(const id of PLACEABLE)addItem(id);
-  for(const id of[ITEM.COAL,ITEM.IRON,ITEM.STICK,ITEM.WOOD_PICK,ITEM.STONE_PICK,ITEM.IRON_PICK,ITEM.APPLE])addItem(id);
+  for(const id of[ITEM.COAL,ITEM.IRON,ITEM.STICK,ITEM.WOOD_PICK,ITEM.STONE_PICK,ITEM.IRON_PICK,ITEM.APPLE,ITEM.BREAD,ITEM.WHEAT,ITEM.MEAT])addItem(id);
   renderCrafting();
 }
 function renderCrafting(){
@@ -1192,7 +1264,7 @@ function renderCrafting(){
     rEl.className="empty";rEl.textContent="結果";
   }
   const mats=$("craftMats");mats.innerHTML="";
-  const MATS=[B.LOG,B.PLANKS,B.STONE,B.COBBLE,B.GRAVEL,B.SAND,B.CLAY,ITEM.STICK,ITEM.COAL,ITEM.IRON];
+  const MATS=[B.LOG,B.PLANKS,B.STONE,B.COBBLE,B.GRAVEL,B.SAND,B.CLAY,ITEM.STICK,ITEM.COAL,ITEM.IRON,ITEM.WHEAT];
   for(const id of MATS){
     const inGrid=craftGrid.filter(x=>x===id).length;
     const avail=player.mode==="creative"?Infinity:countOf(id)-inGrid;
@@ -1571,11 +1643,17 @@ function dropVerts(now){
   }
   return v;
 }
-let lastT=performance.now(),fallStart=null,hudTimer=0,cactusTimer=0;
+let lastT=performance.now(),fallStart=null,hudTimer=0,cactusTimer=0,hungerTimer=0,regenTimer=0;
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
   if(playing)playSeconds+=dt;
+  if(playing&&player.mode==="survival"){
+    hungerTimer+=dt;
+    if(hungerTimer>18){hungerTimer=0;player.hunger=Math.max(0,player.hunger-1);renderHearts();}
+    if(player.hunger>=18&&player.health<20){regenTimer+=dt;if(regenTimer>4){regenTimer=0;player.health=Math.min(20,player.health+1);renderHearts();}}
+    else if(player.hunger<=0){regenTimer+=dt;if(regenTimer>4){regenTimer=0;damage(1);}}
+  }
   rebuildMesh();
   dayT=(dayT+dt/420)%1;
   let{sky,light}=skyColors();
@@ -1645,7 +1723,7 @@ function frame(now){
       actionTimer-=dt;
       if(actionTimer<=0){breakBlock();actionTimer=0.24;}
     }
-    updateFuses(dt);
+    updateFuses(dt);updateMonsters(dt);
     updateDrops(dt);
     hudTimer-=dt;
     if(hudTimer<=0){
@@ -1699,6 +1777,7 @@ function frame(now){
   gl.depthMask(true);
   if(particles.length)drawDynamic(particleVerts(),mvp,sky,light,gl.TRIANGLES);
   if(drops.length)drawDynamic(dropVerts(now),mvp,sky,light,gl.TRIANGLES);
+  if(monsters.length)drawDynamic(monsterVerts(),mvp,sky,light,gl.TRIANGLES);
   gl.disable(gl.BLEND);
   if(playing){
     const hit=raycast(7);
@@ -1756,6 +1835,9 @@ function initThreeSky(){
     const sun=new THREE.Mesh(new THREE.BoxGeometry(34,34,4),
       new THREE.MeshBasicMaterial({color:0xfff2b0,fog:false}));
     scene.add(sun);
+    const moon=new THREE.Mesh(new THREE.BoxGeometry(22,22,3),
+      new THREE.MeshBasicMaterial({color:0xe8ecf5,fog:false}));
+    scene.add(moon);
     const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.82,fog:false});
     const clouds=new THREE.Group();
     const rng=mulberry(20270101);
@@ -1772,13 +1854,13 @@ function initThreeSky(){
       clouds.add(g);
     }
     scene.add(clouds);
-    threeSky={renderer,scene,camera,domeMat,sun,clouds,cloudMat};
+    threeSky={renderer,scene,camera,domeMat,sun,moon,clouds,cloudMat};
   }catch(e){threeSky=null;}
 }
 initThreeSky();
 function renderThreeSky(now,sky,light){
   if(!threeSky)return false;
-  const{renderer,scene,camera,domeMat,sun,clouds,cloudMat}=threeSky;
+  const{renderer,scene,camera,domeMat,sun,moon,clouds,cloudMat}=threeSky;
   const w=innerWidth,h=innerHeight;
   if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio()))
     renderer.setSize(w,h,false);
@@ -1791,6 +1873,7 @@ function renderThreeSky(now,sky,light){
   domeMat.uniforms.horizon.value.setRGB(sky[0],sky[1],sky[2]);
   const sunAng=dayT*Math.PI*2-Math.PI/2;
   sun.position.set(Math.cos(sunAng)*380,Math.sin(sunAng)*380,-120);
+  moon.position.set(-Math.cos(sunAng)*380,-Math.sin(sunAng)*380,-120);
   sun.material.color.setRGB(1,0.82+0.13*light,0.45+0.35*light);
   clouds.position.x=((now/1400)%560)-280-(player.pos[0]%560);
   clouds.position.z=-(player.pos[2]%560);

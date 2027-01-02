@@ -283,6 +283,18 @@ GENERATED.update({
         '...w.....','..ww.....','..w......','.ww......']),
 })
 
+GENERATED.update({
+    '麵包.png': ({'.': None, 'b': '#d9a45b', 'd': '#b57f3a'}, [
+        '.........','..bbbbb..','.bbbbbbb.','bbdbbdbbb','bbbbbbbbb',
+        '.bbbbbbb.','..ddddd..','.........','.........']),
+    '小麥.png': ({'.': None, 'w': '#e3c95c', 'd': '#c9a83a'}, [
+        '.w..w..w.','.w..w..w.','..w.w.w..','...www...','....w....',
+        '....w....','....d....','....d....','.........']),
+    '生肉.png': ({'.': None, 'r': '#c94f4f', 'd': '#a83a3a', 'w': '#f2d8d8'}, [
+        '.........','..rrrr...','.rrrrrr..','rrwrrrrr.','rrrrrrrd.',
+        '.rrrrdd..','..rr.....','.........','.........']),
+})
+
 for name, (palette, rows) in GENERATED.items():
     tex(palette, rows).save(os.path.join(GEN, name))
     print('generated', name)
